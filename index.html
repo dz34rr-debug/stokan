@@ -1305,7 +1305,7 @@
         </button>
         <span id="pill-connection" class="conn-pill local">
           <span class="conn-dot"></span>
-          <span id="lbl-connection">Mode Lokal</span>
+          <span id="lbl-connection">Mode Offline</span>
         </span>
       </div>
 
@@ -1688,28 +1688,29 @@ function doGet(e) {
   try {
     var p = (e && e.parameter) ? e.parameter : {};
     var action = String(p.action || 'ping').toLowerCase();
-    var sheetId = String(p.sheetId || '').trim();
-    if (!sheetId) return jsonOut({ ok: false, error: 'Parameter sheetId kosong.' });
+    var sheetId = String(p.spreadsheetId || p.sheetId || p.sheet || '').trim();
+    if (!sheetId) return jsonOut({ ok: false, success: false, error: 'Parameter spreadsheetId wajib diisi.' });
 
     var ss = SpreadsheetApp.openById(sheetId);
-    var wsName = String(p.worksheet || 'worksheet').trim();
-    var soLaluName = String(p.soLalu || 'SO LALU').trim();
+    var wsName = String(p.sheetName || p.worksheet || p.tab || 'worksheet').trim();
+    var soLaluName = String(p.soLaluSheet || p.soLalu || 'SO LALU').trim();
     var incSoLalu = String(p.includeSoLalu || '0') === '1';
 
-    if (action === 'ping') {
+    if (action === 'ping' || action === 'test') {
       var wsCheck = ss.getSheetByName(wsName);
       return jsonOut({
         ok: true,
+        success: true,
         spreadsheetName: ss.getName(),
         worksheetFound: !!wsCheck,
         sheets: ss.getSheets().map(function(s) { return s.getName(); })
       });
     }
 
-    if (action === 'master') {
+    if (action === 'getmaster' || action === 'master') {
       var items = [];
       var ws = ss.getSheetByName(wsName);
-      if (!ws) return jsonOut({ ok: false, error: 'Tab "' + wsName + '" tidak ditemukan.' });
+      if (!ws) return jsonOut({ ok: false, success: false, error: 'Tab "' + wsName + '" tidak ditemukan.' });
       items = items.concat(readSheetItems(ws, 'worksheet'));
 
       if (incSoLalu) {
@@ -1728,15 +1729,16 @@ function doGet(e) {
 
       return jsonOut({
         ok: true,
+        success: true,
         spreadsheetName: ss.getName(),
         count: items.length,
         items: items
       });
     }
 
-    return jsonOut({ ok: false, error: 'Action tidak dikenali: ' + action });
+    return jsonOut({ ok: false, success: false, error: 'Action tidak dikenali: ' + action });
   } catch (err) {
-    return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
+    return jsonOut({ ok: false, success: false, error: String(err && err.message ? err.message : err) });
   }
 }
 
@@ -1745,23 +1747,24 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     var body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
-    var sheetId = String(body.sheetId || '').trim();
-    var wsName = String(body.worksheet || 'worksheet').trim();
-    if (!sheetId) return jsonOut({ ok: false, error: 'sheetId wajib diisi.' });
+    var sheetId = String(body.spreadsheetId || body.sheetId || body.sheet || '').trim();
+    var wsName = String(body.sheetName || body.worksheet || body.tab || 'worksheet').trim();
+    if (!sheetId) return jsonOut({ ok: false, success: false, error: 'Parameter spreadsheetId wajib diisi.' });
 
     var ss = SpreadsheetApp.openById(sheetId);
     var ws = ss.getSheetByName(wsName);
-    if (!ws) return jsonOut({ ok: false, error: 'Tab "' + wsName + '" tidak ditemukan.' });
+    if (!ws) return jsonOut({ ok: false, success: false, error: 'Tab "' + wsName + '" tidak ditemukan.' });
 
     var hdr = findHeaderMap(ws);
-    if (!hdr.colReal) return jsonOut({ ok: false, error: 'Kolom "Real" tidak ditemukan di header.' });
+    if (!hdr.colReal) return jsonOut({ ok: false, success: false, error: 'Kolom "Real" tidak ditemukan di header.' });
 
-    var rowIndex = Number(body.rowIndex || 0);
-    var qty = Number(body.qty);
-    var edFisik = String(body.edFisik || '').trim();
-    var saveMode = String(body.saveMode || 'replace').toLowerCase();
+    var rowIndex = Number(body.rowIndex || body.row || 0);
+    var rawQty = body.jumlah != null ? body.jumlah : (body.real != null ? body.real : body.qty);
+    var qty = Number(rawQty);
+    var edFisik = String(body.edFisik || body.ed || '').trim();
+    var saveMode = String(body.mode || body.saveMode || 'replace').toLowerCase();
     var source = String(body.source || 'worksheet');
-    var nama = String(body.nama || '').trim();
+    var nama = String(body.nama || body.namaBarang || '').trim();
 
     if (source === 'SO LALU' || rowIndex < 2) {
       var lastRow = ws.getLastRow() + 1;
@@ -1771,7 +1774,7 @@ function doPost(e) {
       if (hdr.colSatuan && body.satuan) ws.getRange(lastRow, hdr.colSatuan).setValue(body.satuan);
       ws.getRange(lastRow, hdr.colReal).setValue(qty);
       if (hdr.colEdFisik && edFisik) ws.getRange(lastRow, hdr.colEdFisik).setValue(edFisik);
-      return jsonOut({ ok: true, rowIndex: lastRow, real: qty, edFisik: edFisik, appended: true });
+      return jsonOut({ ok: true, success: true, rowIndex: lastRow, real: qty, edFisik: edFisik, appended: true });
     }
 
     var finalQty = qty;
@@ -1785,9 +1788,9 @@ function doPost(e) {
       ws.getRange(rowIndex, hdr.colEdFisik).setValue(edFisik);
     }
 
-    return jsonOut({ ok: true, rowIndex: rowIndex, real: finalQty, edFisik: edFisik });
+    return jsonOut({ ok: true, success: true, rowIndex: rowIndex, real: finalQty, edFisik: edFisik });
   } catch (err) {
-    return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
+    return jsonOut({ ok: false, success: false, error: String(err && err.message ? err.message : err) });
   } finally {
     try { lock.releaseLock(); } catch (ignore) {}
   }
@@ -2098,24 +2101,26 @@ function jsonOut(obj) {
           ta.value = String(text || '');
           ta.setAttribute('readonly', '');
           ta.style.position = 'fixed';
-          ta.style.top = '-9999px';
           ta.style.left = '-9999px';
+          ta.style.top = '0';
           document.body.appendChild(ta);
+          ta.focus();
           ta.select();
-          ta.setSelectionRange(0, ta.value.length);
           var ok = document.execCommand('copy');
           document.body.removeChild(ta);
-          return !!ok;
+          return ok;
         } catch (e) {
           return false;
         }
       }
 
-      function extractSheetId(raw) {
-        var s = String(raw || '').trim();
+      function extractSpreadsheetId(input) {
+        var s = String(input || '').trim();
         if (!s) return '';
-        var m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/i);
-        if (m && m[1]) return m[1];
+        var mStd = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/i);
+        if (mStd && mStd[1]) return mStd[1];
+        var mQuery = s.match(/[?&]id=([a-zA-Z0-9-_]+)/i);
+        if (mQuery && mQuery[1]) return mQuery[1];
         if (/^[a-zA-Z0-9-_]{20,}$/.test(s)) return s;
         return '';
       }
@@ -2125,19 +2130,31 @@ function jsonOut(obj) {
       }
 
       function normalizeMasterItem(raw, idx) {
+        var namaVal = raw.nama || raw.namaBarang || raw.name || '';
+        var kodeVal = raw.kode || raw.kodeBarang || raw.code || '';
+        var expVal = raw.edSistem || raw.expDate || raw.exp || raw.ed || '';
+        var akhirVal = raw.akhir != null ? raw.akhir : (raw.stokAkhir != null ? raw.stokAkhir : '');
+        var lplpoVal = raw.lplpo != null ? raw.lplpo : (raw.stokLplpo != null ? raw.stokLplpo : (raw.LPLPO != null ? raw.LPLPO : ''));
+        var realVal = raw.real != null ? raw.real : (raw.stokReal != null ? raw.stokReal : '');
+        var edFisikVal = raw.edFisik != null ? raw.edFisik : '';
+        var rowVal = Number(raw.rowIndex || raw.row || 0);
+        var groupVal = String(raw.group || raw.grup || raw.kategori || 'UMUM').trim() || 'UMUM';
+        var satuanVal = String(raw.satuan || raw.unit || '').trim();
+        var srcVal = String(raw.source || 'worksheet');
+
         return {
-          uid: raw.uid || ('m_' + (raw.source || 'ws') + '_' + (raw.rowIndex || idx) + '_' + idx),
-          rowIndex: Number(raw.rowIndex || 0),
-          kode: String(raw.kode || '').trim(),
-          nama: String(raw.nama || '').trim(),
-          exp: String(raw.exp || raw.expDate || '').trim(),
-          group: String(raw.group || 'UMUM').trim() || 'UMUM',
-          satuan: String(raw.satuan || '').trim(),
-          akhir: String(raw.akhir != null ? raw.akhir : '').trim(),
-          lplpo: String(raw.lplpo != null ? raw.lplpo : '').trim(),
-          real: String(raw.real != null ? raw.real : '').trim(),
-          edFisik: String(raw.edFisik != null ? raw.edFisik : '').trim(),
-          source: String(raw.source || 'worksheet')
+          uid: raw.uid || ('m_' + srcVal + '_' + (rowVal || idx) + '_' + idx),
+          rowIndex: rowVal,
+          kode: String(kodeVal).trim(),
+          nama: String(namaVal).trim(),
+          exp: String(expVal).trim(),
+          group: groupVal,
+          satuan: satuanVal,
+          akhir: String(akhirVal).trim(),
+          lplpo: String(lplpoVal).trim(),
+          real: String(realVal).trim(),
+          edFisik: String(edFisikVal).trim(),
+          source: srcVal
         };
       }
 
@@ -2174,7 +2191,7 @@ function jsonOut(obj) {
             if (c && typeof c === 'object') {
               state.config = Object.assign(state.config, c);
               if (!state.config.sheetId && state.config.sheetInput) {
-                state.config.sheetId = extractSheetId(state.config.sheetInput);
+                state.config.sheetId = extractSpreadsheetId(state.config.sheetInput);
               }
             }
           }
@@ -2204,10 +2221,10 @@ function jsonOut(obj) {
         try {
           var qs = new URLSearchParams(window.location.search);
           var api = qs.get('api');
-          var sheet = qs.get('sheet');
-          var tab = qs.get('tab');
-          var solalu = qs.get('solalu');
-          var inc = qs.get('inc');
+          var sheet = qs.get('sheet') || qs.get('spreadsheetId') || qs.get('sheetId');
+          var tab = qs.get('tab') || qs.get('sheetName') || qs.get('worksheet');
+          var solalu = qs.get('solalu') || qs.get('soLalu');
+          var inc = qs.get('inc') !== null ? qs.get('inc') : qs.get('includeSoLalu');
 
           if (api) {
             state.config.apiUrl = api.trim();
@@ -2215,7 +2232,7 @@ function jsonOut(obj) {
           }
           if (sheet) {
             state.config.sheetInput = sheet.trim();
-            state.config.sheetId = extractSheetId(sheet.trim());
+            state.config.sheetId = extractSpreadsheetId(sheet.trim());
             autoSync = true;
           }
           if (tab) state.config.worksheet = tab.trim();
@@ -2720,10 +2737,10 @@ function jsonOut(obj) {
         if (pill && lbl) {
           pill.classList.toggle('connected', connected);
           pill.classList.toggle('local', !connected);
-          lbl.textContent = connected ? 'Terhubung Sheets' : 'Mode Lokal';
+          lbl.textContent = connected ? 'Terhubung Sheets' : 'Mode Offline';
         }
         if (btnSave) {
-          btnSave.textContent = connected ? 'Simpan ke Spreadsheet' : 'Simpan (Mode Lokal)';
+          btnSave.textContent = connected ? 'Simpan ke Spreadsheet' : 'Simpan (Mode Offline)';
         }
       }
 
@@ -3171,16 +3188,27 @@ function jsonOut(obj) {
       function sendEntryToSheets(entry) {
         if (!isConnected()) return Promise.resolve({ ok: false, offline: true });
 
+        var sid = state.config.sheetId;
+        var wsTab = state.config.worksheet || 'worksheet';
+
         var payload = {
-          sheetId: state.config.sheetId,
-          worksheet: state.config.worksheet || 'worksheet',
+          action: 'save',
+          spreadsheetId: sid,
+          sheetId: sid,
+          sheetName: wsTab,
+          worksheet: wsTab,
+          tab: wsTab,
           rowIndex: entry.rowIndex,
           kode: entry.kode,
           nama: entry.nama,
           group: entry.group,
           satuan: entry.satuan,
+          jumlah: entry.qty,
           qty: entry.qty,
+          real: entry.qty,
+          ed: entry.edFisik,
           edFisik: entry.edFisik,
+          mode: entry.saveMode,
           saveMode: entry.saveMode,
           source: entry.source,
           petugas: entry.petugas
@@ -3192,6 +3220,12 @@ function jsonOut(obj) {
           body: JSON.stringify(payload)
         })
           .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && (res.ok || res.success || res.status === 'ok' || res.status === 'success')) {
+              res.ok = true;
+            }
+            return res;
+          })
           .catch(function (err) {
             return { ok: false, error: String(err && err.message ? err.message : err) };
           });
@@ -3307,36 +3341,66 @@ function jsonOut(obj) {
       }
 
       function fetchMasterFromSheets(silent) {
-        if (!isConnected()) {
-          if (!silent) showToast('Isi URL Apps Script & Link Spreadsheet di tab Koneksi dulu.');
+        if (!silent) {
+          readInputsToConfig();
+        }
+
+        if (!state.config.apiUrl) {
+          var msgApi = 'URL Web App Apps Script wajib diisi di tab Koneksi.';
+          showKoneksiFeedback(msgApi, true);
+          if (!silent) showToast(msgApi);
           return Promise.resolve(false);
         }
 
-        var url = state.config.apiUrl +
-          '?action=master' +
-          '&sheetId=' + encodeURIComponent(state.config.sheetId) +
-          '&worksheet=' + encodeURIComponent(state.config.worksheet || 'worksheet') +
-          '&soLalu=' + encodeURIComponent(state.config.soLalu || 'SO LALU') +
-          '&includeSoLalu=' + (state.config.includeSoLalu ? '1' : '0');
+        if (!state.config.sheetId) {
+          var msgSid = 'Link atau ID Google Spreadsheet belum valid. Pastikan link Spreadsheet benar.';
+          showKoneksiFeedback(msgSid, true);
+          if (!silent) showToast(msgSid);
+          return Promise.resolve(false);
+        }
 
-        if (!silent) showToast('Menarik data master dari Google Sheets...');
+        var sid = state.config.sheetId;
+        var wsTab = state.config.worksheet || 'worksheet';
+        var soTab = state.config.soLalu || 'SO LALU';
+        var inc = !!state.config.includeSoLalu;
+
+        var url = state.config.apiUrl +
+          '?action=getMaster' +
+          '&spreadsheetId=' + encodeURIComponent(sid) +
+          '&sheetId=' + encodeURIComponent(sid) +
+          '&sheetName=' + encodeURIComponent(wsTab) +
+          '&worksheet=' + encodeURIComponent(wsTab) +
+          '&tab=' + encodeURIComponent(wsTab) +
+          '&soLalu=' + encodeURIComponent(soTab) +
+          '&soLaluSheet=' + encodeURIComponent(soTab) +
+          '&includeSoLalu=' + (inc ? '1' : '0');
+
+        if (!silent) {
+          showKoneksiFeedback('Menarik data master dari Google Sheets...', false);
+          showToast('Menarik data master dari Google Sheets...');
+        }
 
         return fetch(url)
           .then(function (r) { return r.json(); })
           .then(function (data) {
-            if (!data || !data.ok || !Array.isArray(data.items)) {
-              var msg = (data && data.error) ? data.error : 'Format respon server tidak valid.';
-              showKoneksiFeedback(msg, true);
+            var rawItems = data ? (data.items || data.master || data.data || data.rows) : null;
+            var isOk = Boolean(data && (data.ok || data.success || data.status === 'ok' || data.status === 'success') && Array.isArray(rawItems));
+
+            if (!isOk) {
+              var msg = (data && (data.error || data.message)) ? (data.error || data.message) : 'Format respon server tidak valid.';
+              showKoneksiFeedback('Gagal menarik data dari spreadsheet: ' + msg, true);
               if (!silent) showToast('Gagal tarik master: ' + msg);
               return false;
             }
-            state.master = data.items.map(normalizeMasterItem);
+
+            state.master = rawItems.map(normalizeMasterItem).filter(function (it) { return it.nama !== ''; });
             saveMaster();
             populateGroupDropdowns();
             updateHeaderCounts();
             renderMasterTab();
             if (state.inputMode === 'group') refreshGroupQueue(false);
-            showKoneksiFeedback('Berhasil menarik ' + state.master.length + ' item dari "' + (data.spreadsheetName || 'Spreadsheet') + '".', false);
+            var ssTitle = data.spreadsheetName || data.title || data.name || 'Spreadsheet';
+            showKoneksiFeedback('Berhasil menarik ' + state.master.length + ' item dari "' + ssTitle + '".', false);
             var st = $('koneksi-status-pill');
             if (st) { st.textContent = 'Terhubung'; st.className = 'pill pill-emerald'; }
             if (!silent) showToast('Master diperbarui: ' + state.master.length + ' item.');
@@ -3707,20 +3771,28 @@ function jsonOut(obj) {
 
       function updateSheetIdPreview() {
         var raw = $('cfg-sheet-input').value;
-        var id = extractSheetId(raw);
+        var id = extractSpreadsheetId(raw);
         var el = $('cfg-sheet-id-preview');
         if (el) {
-          el.textContent = id ? ('ID Spreadsheet terdeteksi: ' + id) : (raw.trim() ? 'ID Spreadsheet belum valid.' : '');
+          el.textContent = id ? ('ID terdeteksi: ' + id) : (raw.trim() ? 'ID Spreadsheet belum valid.' : '');
         }
       }
 
       function readInputsToConfig() {
-        state.config.apiUrl = $('cfg-api-url').value.trim();
-        state.config.sheetInput = $('cfg-sheet-input').value.trim();
-        state.config.sheetId = extractSheetId(state.config.sheetInput);
-        state.config.worksheet = $('cfg-tab-ws').value.trim() || 'worksheet';
-        state.config.soLalu = $('cfg-tab-solalu').value.trim() || 'SO LALU';
-        state.config.includeSoLalu = $('cfg-inc-solalu').checked;
+        var apiEl = $('cfg-api-url');
+        var sheetEl = $('cfg-sheet-input');
+        var wsEl = $('cfg-tab-ws');
+        var slEl = $('cfg-tab-solalu');
+        var incEl = $('cfg-inc-solalu');
+
+        if (apiEl) state.config.apiUrl = apiEl.value.trim();
+        if (sheetEl) {
+          state.config.sheetInput = sheetEl.value.trim();
+          state.config.sheetId = extractSpreadsheetId(state.config.sheetInput);
+        }
+        if (wsEl) state.config.worksheet = wsEl.value.trim() || 'worksheet';
+        if (slEl) state.config.soLalu = slEl.value.trim() || 'SO LALU';
+        if (incEl) state.config.includeSoLalu = incEl.checked;
         saveConfig();
         updateConnectionUI();
       }
@@ -3768,7 +3840,7 @@ function jsonOut(obj) {
       function initInAppBanner() {
         var ua = navigator.userAgent || '';
         var qs = new URLSearchParams(window.location.search);
-        var isInApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|TikTok|wv\)|;\s*wv/i.test(ua) || qs.get('testwa') === '1';
+        var isInApp = /WhatsApp|Instagram|FBAN|FBAV|Line|TikTok|;\s*wv\)|WebView/i.test(ua) || qs.get('testwa') === '1';
         if (isInApp) {
           setHidden('inapp-banner', false);
         }
@@ -3983,24 +4055,36 @@ function jsonOut(obj) {
         on('cfg-sheet-input', 'input', updateSheetIdPreview);
         on('btn-test-conn', 'click', function () {
           readInputsToConfig();
-          if (!isConnected()) {
-            showKoneksiFeedback('Isi URL Apps Script dan Link/ID Spreadsheet yang valid.', true);
+          if (!state.config.apiUrl) {
+            showKoneksiFeedback('Isi URL Web App Apps Script terlebih dahulu.', true);
+            return;
+          }
+          if (!state.config.sheetId) {
+            showKoneksiFeedback('Link atau ID Google Spreadsheet belum valid.', true);
             return;
           }
           showKoneksiFeedback('Menguji koneksi ke Google Sheets...', false);
+          var sid = state.config.sheetId;
+          var wsTab = state.config.worksheet || 'worksheet';
           var pingUrl = state.config.apiUrl +
-            '?action=ping&sheetId=' + encodeURIComponent(state.config.sheetId) +
-            '&worksheet=' + encodeURIComponent(state.config.worksheet);
+            '?action=ping' +
+            '&spreadsheetId=' + encodeURIComponent(sid) +
+            '&sheetId=' + encodeURIComponent(sid) +
+            '&sheetName=' + encodeURIComponent(wsTab) +
+            '&worksheet=' + encodeURIComponent(wsTab);
           fetch(pingUrl)
             .then(function (r) { return r.json(); })
             .then(function (data) {
-              if (data && data.ok) {
-                var msg = 'Terhubung ke "' + data.spreadsheetName + '". Tab "' + state.config.worksheet + '" ' + (data.worksheetFound ? 'ditemukan.' : 'TIDAK ditemukan.');
-                showKoneksiFeedback(msg, !data.worksheetFound);
+              var ok = Boolean(data && (data.ok || data.success || data.status === 'ok' || data.status === 'success'));
+              if (ok) {
+                var ssTitle = data.spreadsheetName || data.title || data.name || 'Spreadsheet';
+                var wsFound = data.worksheetFound !== false;
+                var msg = 'Terhubung ke "' + ssTitle + '". Tab "' + wsTab + '" ' + (wsFound ? 'ditemukan.' : 'TIDAK ditemukan.');
+                showKoneksiFeedback(msg, !wsFound);
                 var st = $('koneksi-status-pill');
-                if (st) { st.textContent = data.worksheetFound ? 'Terhubung' : 'Tab Hilang'; st.className = 'pill ' + (data.worksheetFound ? 'pill-emerald' : 'pill-amber'); }
+                if (st) { st.textContent = wsFound ? 'Terhubung' : 'Tab Hilang'; st.className = 'pill ' + (wsFound ? 'pill-emerald' : 'pill-amber'); }
               } else {
-                showKoneksiFeedback((data && data.error) ? data.error : 'Gagal terhubung.', true);
+                showKoneksiFeedback((data && (data.error || data.message)) ? (data.error || data.message) : 'Gagal terhubung.', true);
               }
             })
             .catch(function (err) {
@@ -4019,15 +4103,14 @@ function jsonOut(obj) {
             showToast('Isi URL Apps Script & Link Spreadsheet terlebih dahulu.');
             return;
           }
-          var baseUrl = window.location.origin + window.location.pathname;
-          var params = new URLSearchParams();
-          params.set('api', state.config.apiUrl);
-          params.set('sheet', state.config.sheetId);
-          params.set('tab', state.config.worksheet);
-          params.set('solalu', state.config.soLalu);
-          params.set('inc', state.config.includeSoLalu ? '1' : '0');
-          var fullLink = baseUrl + '?' + params.toString();
-          var ok = copyToClipboard(fullLink);
+          var shareUrl = new URL(window.location.href);
+          shareUrl.search = '';
+          shareUrl.searchParams.set('api', state.config.apiUrl);
+          shareUrl.searchParams.set('sheet', state.config.sheetId);
+          shareUrl.searchParams.set('tab', state.config.worksheet);
+          shareUrl.searchParams.set('solalu', state.config.soLalu);
+          shareUrl.searchParams.set('inc', state.config.includeSoLalu ? '1' : '0');
+          var ok = copyToClipboard(shareUrl.toString());
           showToast(ok ? 'Link pengaturan tim disalin! Ingatkan tim untuk membuka di Chrome.' : 'Gagal menyalin link.');
         });
 
