@@ -1,0 +1,2 @@
+# stokan
+Stok opname
