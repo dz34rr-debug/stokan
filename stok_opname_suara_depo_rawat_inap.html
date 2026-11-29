@@ -1,0 +1,3201 @@
+<!DOCTYPE html>
+<html lang="id" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stok Opname Suara — Depo Rawat Inap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS CDN (defer) sebagai cadangan upload Excel/CSV offline -->
+  <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            med: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              200: '#99F6E4',
+              600: '#0D9488',
+              700: '#0F766E',
+              800: '#115E59',
+              900: '#134E4A',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F6F8FA;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+
+    @media (max-width: 767px) {
+      body {
+        padding-bottom: calc(5.25rem + var(--safe-bottom));
+      }
+    }
+
+    .bottom-nav-safe {
+      padding-bottom: var(--safe-bottom);
+    }
+
+    @keyframes recordPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.38);
+      }
+      50% {
+        box-shadow: 0 0 0 14px rgba(220, 38, 38, 0);
+      }
+    }
+
+    .is-recording {
+      animation: recordPulse 1.35s ease-in-out infinite;
+    }
+
+    :focus-visible {
+      outline: 2px solid #0F766E;
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#F6F8FA] text-[#0F172A] min-h-screen">
+
+  <!-- =================================================================
+       HEADER & NAVIGASI DESKTOP/TABLET
+       ================================================================= -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-med-700 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+            Stok Opname Suara — Depo Rawat Inap
+          </h1>
+          <p class="text-xs text-slate-600 truncate">
+            Master: <strong id="header-master-count" class="text-slate-900">0</strong> item
+            <span class="mx-1 text-slate-300">|</span>
+            Terisi: <strong id="header-filled-count" class="text-med-700">0</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigasi Tablet & Desktop -->
+      <nav aria-label="Navigasi desktop" class="hidden md:flex items-center gap-1" role="tablist">
+        <button type="button" role="tab" data-tab="input" aria-selected="true" class="desktop-tab min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-med-50 text-med-700 transition-colors">
+          Input
+        </button>
+        <button type="button" role="tab" data-tab="master" aria-selected="false" class="desktop-tab min-h-[44px] px-4 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+          Master
+        </button>
+        <button type="button" role="tab" data-tab="hasil" aria-selected="false" class="desktop-tab min-h-[44px] px-4 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors flex items-center gap-1.5">
+          <span>Hasil SO</span>
+          <span id="desktop-hasil-badge" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-200 text-slate-800">0</span>
+        </button>
+        <button type="button" role="tab" data-tab="koneksi" aria-selected="false" class="desktop-tab min-h-[44px] px-4 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+          Koneksi
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- =================================================================
+       KONTEN UTAMA
+       ================================================================= -->
+  <main class="max-w-4xl mx-auto px-4 pt-4 pb-8">
+
+    <!-- ===============================================================
+         TAB 1: INPUT (UTAMA)
+         =============================================================== -->
+    <section id="panel-input" role="tabpanel" class="space-y-4">
+
+      <!-- Bar Status Ringkas (Petugas, Koneksi, Pending) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-xs text-slate-500">Petugas:</span>
+          <button id="btn-quick-petugas" type="button" class="text-xs sm:text-sm font-semibold text-slate-900 hover:text-med-700 underline decoration-slate-300 underline-offset-2 truncate max-w-[155px] min-h-[36px]">
+            Atur Nama
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="status-conn-badge" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 min-h-[32px]">
+            <span id="status-conn-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="status-conn-text">Mode Offline</span>
+          </button>
+          <button id="status-pending-badge" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200 min-h-[32px] transition-colors">
+            Pending: <span id="status-pending-count">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pemilih Mode Input: Mode Bebas vs Mode Urutan Group -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100" role="group" aria-label="Pilih mode input">
+          <button id="btn-mode-free" type="button" aria-pressed="true" class="min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-med-800 shadow-sm transition-colors">
+            Mode Bebas
+          </button>
+          <button id="btn-mode-group" type="button" aria-pressed="false" class="min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
+            Mode Urutan Group
+          </button>
+        </div>
+
+        <!-- Panel Kontrol Mode Urutan Group -->
+        <div id="group-mode-panel" class="hidden space-y-3 pt-1">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="flex-1">
+              <label for="select-input-group" class="sr-only">Filter Group Obat</label>
+              <select id="select-input-group" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-900">
+                <option value="ALL">Semua GROUP (worksheet)</option>
+              </select>
+            </div>
+            <label class="inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 cursor-pointer shrink-0 select-none">
+              <input id="toggle-unfilled-only" type="checkbox" class="w-4 h-4 rounded text-med-700 focus:ring-med-600" checked />
+              <span class="text-xs font-semibold text-slate-700">Belum Diisi Saja</span>
+            </label>
+          </div>
+
+          <!-- Progress Bar & Kartu Item Aktif -->
+          <div id="group-walker-box" class="space-y-2.5">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span id="group-progress-label" class="font-semibold text-med-800">Item 0 dari 0</span>
+                <span id="group-filled-percent" class="text-slate-600 font-medium">0% selesai</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div id="group-progress-bar" class="h-full bg-med-600 rounded-full transition-all" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div id="group-active-card" class="p-3 rounded-xl bg-med-50 border border-med-200 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="group-active-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-med-700 text-white">GROUP</span>
+                <span id="group-active-row" class="text-[11px] text-slate-600 font-medium"></span>
+              </div>
+              <div id="group-active-name" class="text-sm font-bold text-slate-900 break-words"></div>
+              <div id="group-active-meta" class="text-xs text-slate-700"></div>
+            </div>
+
+            <div id="group-empty-msg" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 text-center">
+              Semua barang pada group ini sudah terisi nilai Real. Matikan centang "Belum Diisi Saja" untuk meninjau ulang.
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-group-prev" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                Sebelumnya
+              </button>
+              <button id="btn-group-next" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-med-700 bg-med-50 hover:bg-med-100 text-sm font-semibold text-med-800 flex items-center justify-center gap-1.5">
+                Berikutnya
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Area Input Suara & Simulasi Cepat -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Input Suara (Bahasa Indonesia)</h2>
+            <p id="voice-hint-text" class="text-xs text-slate-600 mt-0.5">
+              Ucapkan: <strong>Nama Obat, Jumlah Real, ED</strong> (contoh: "Seftriakson 1 gram, 45, Mei 2029").
+            </p>
+          </div>
+          <span id="mic-state-badge" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
+            Siap
+          </span>
+        </div>
+
+        <!-- Tombol Mikrofon Besar -->
+        <button
+          id="btn-mic"
+          type="button"
+          aria-pressed="false"
+          aria-label="Mulai atau hentikan rekaman suara"
+          class="w-full min-h-[60px] px-4 py-3.5 rounded-2xl bg-med-700 hover:bg-med-800 active:bg-med-900 text-white font-semibold text-base flex items-center justify-center gap-2.5 shadow-sm transition-colors"
+        >
+          <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8" />
+          </svg>
+          <span id="btn-mic-label">Tekan untuk Bicara</span>
+        </button>
+
+        <div id="speech-feedback" role="status" aria-live="polite" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
+
+        <!-- Transkrip Mentah -->
+        <div id="transcript-box" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Transkrip Terdeteksi</span>
+            <button id="btn-clear-transcript" type="button" class="text-xs font-semibold text-med-700 hover:underline px-1">
+              Bersihkan
+            </button>
+          </div>
+          <p id="transcript-text" class="text-sm text-slate-900 break-words"></p>
+        </div>
+
+        <!-- Kotak Simulasi Teks / Ketik Cepat + Tombol Contoh -->
+        <div class="pt-2.5 border-t border-slate-100 space-y-2">
+          <label for="input-quick-text" class="block text-xs font-semibold text-slate-700">
+            Simulasi Teks / Ketik Cepat
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="input-quick-text"
+              type="text"
+              placeholder="Contoh: Seftriakson 1 gram, 45, Mei 2029"
+              class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 placeholder-slate-400"
+            />
+            <button
+              id="btn-quick-parse"
+              type="button"
+              class="shrink-0 min-h-[44px] px-4 rounded-xl border border-med-700 text-med-800 bg-med-50 hover:bg-med-100 text-xs font-semibold transition-colors"
+            >
+              Proses
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" class="quick-sample-btn min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition-colors" data-sample="Seftriakson 1 gram, 45, Mei 2029">
+              "Seftriakson 1 gram, 45, Mei 2029"
+            </button>
+            <button type="button" class="quick-sample-btn min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition-colors" data-sample="PZ 500, 120, Agustus 2028">
+              "PZ 500, 120, Agustus 2028"
+            </button>
+            <button type="button" class="quick-sample-btn min-h-[34px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700 transition-colors" data-sample="Amlodipin 5, 310, Februari 2028">
+              "Amlodipin 5, 310, Februari 2028"
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Kandidat Obat Teratas (Tap Konfirmasi) -->
+      <div id="candidates-section" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Pilih Kandidat Obat (Tap Konfirmasi)</h2>
+          <span id="parsed-query-label" class="text-xs text-slate-500 truncate max-w-[160px]"></span>
+        </div>
+        <div id="candidates-list" role="radiogroup" aria-label="Pilihan 3 kandidat obat teratas" class="space-y-2"></div>
+      </div>
+
+      <!-- Form Konfirmasi Cepat & Simpan ke Spreadsheet -->
+      <form id="so-form" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4" novalidate>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Konfirmasi &amp; Simpan</h2>
+          <button id="btn-reset-form" type="button" class="min-h-[36px] px-2 text-xs font-semibold text-slate-600 hover:text-slate-900">
+            Kosongkan
+          </button>
+        </div>
+
+        <!-- Nama Obat Terpilih / Pencarian Manual -->
+        <div class="relative">
+          <label for="input-drug-search" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Nama Obat <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="input-drug-search"
+            type="text"
+            autocomplete="off"
+            placeholder="Cari nama obat, kode barang, atau alias (mis. PZ, RL, PCT)..."
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-900 placeholder-slate-400"
+          />
+          <!-- Info Detail Obat Terpilih -->
+          <div id="selected-drug-meta" class="hidden mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs text-slate-700"></div>
+          <!-- Pilihan Batch jika obat yang sama punya beberapa baris di worksheet -->
+          <div id="batch-selector-box" class="hidden mt-2 p-2.5 rounded-xl bg-med-50 border border-med-200 space-y-1.5">
+            <div class="text-[11px] font-bold text-med-900">Obat ini memiliki beberapa baris batch di worksheet — pilih baris tujuan:</div>
+            <div id="batch-selector-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <!-- Dropdown Autocomplete -->
+          <ul id="manual-autocomplete" role="listbox" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100"></ul>
+        </div>
+
+        <!-- Input Real & ED FISIK -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-real" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Jumlah Fisik (Kolom <code>Real</code>) <span class="text-red-600">*</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-qty-dec" type="button" aria-label="Kurangi 1" class="min-w-[44px] min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-lg">-</button>
+              <input
+                id="input-real"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                placeholder="0"
+                class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-center text-base font-bold text-slate-900 placeholder-slate-400"
+              />
+              <button id="btn-qty-inc" type="button" aria-label="Tambah 1" class="min-w-[44px] min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-lg">+</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="input-ed-fisik" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              ED Fisik (<code>MM/YYYY</code> atau <code>DD-MM-YYYY</code>)
+            </label>
+            <input
+              id="input-ed-fisik"
+              type="text"
+              inputmode="numeric"
+              maxlength="10"
+              placeholder="Contoh: 05/2029 atau 15-05-2029"
+              class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-900 placeholder-slate-400"
+            />
+            <div id="ed-warning-inline" class="hidden mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-semibold">
+              Peringatan: ED kurang dari 6 bulan!
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode Simpan: Timpa vs Tambah (+) -->
+        <div class="space-y-1.5">
+          <span class="block text-xs font-semibold text-slate-700">Mode Simpan ke Kolom <code>Real</code></span>
+          <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode simpan nilai Real">
+            <label class="flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-med-700 bg-med-50 cursor-pointer" id="lbl-save-replace">
+              <input type="radio" name="saveMode" value="replace" checked class="w-4 h-4 text-med-700 focus:ring-med-600" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900">Timpa (Replace)</div>
+                <div class="text-[11px] text-slate-600 truncate">Ganti nilai Real</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 cursor-pointer" id="lbl-save-add">
+              <input type="radio" name="saveMode" value="add" class="w-4 h-4 text-med-700 focus:ring-med-600" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900">Tambah (+)</div>
+                <div class="text-[11px] text-slate-600 truncate">Jumlahkan ke Real</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pesan Error Validasi -->
+        <div id="form-error" role="alert" class="hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-700"></div>
+
+        <!-- Tombol Simpan Utama -->
+        <button
+          id="btn-submit-so"
+          type="submit"
+          class="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-med-700 hover:bg-med-800 active:bg-med-900 text-white font-semibold text-sm sm:text-base shadow-sm transition-colors"
+        >
+          Simpan ke Spreadsheet
+        </button>
+      </form>
+    </section>
+
+    <!-- ===============================================================
+         TAB 2: MASTER OBAT
+         =============================================================== -->
+    <section id="panel-master" role="tabpanel" class="hidden space-y-4">
+
+      <!-- Statistik Master -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs text-slate-600 font-medium">Total Master</div>
+          <div id="stat-master-total" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs text-slate-600 font-medium">Tab worksheet</div>
+          <div id="stat-master-ws" class="text-xl font-bold text-med-700 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs text-slate-600 font-medium">Tab SO LALU</div>
+          <div id="stat-master-solalu" class="text-xl font-bold text-slate-700 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs text-slate-600 font-medium">Sudah Diisi Real</div>
+          <div id="stat-master-filled" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- Tombol Tarik Ulang dari Google Sheets -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Sinkronisasi Master dari Spreadsheet</h2>
+            <p id="master-sync-subtitle" class="text-xs text-slate-600 mt-0.5">
+              Tarik daftar obat terbaru dari tab <code>worksheet</code> bulan ini.
+            </p>
+          </div>
+          <button id="btn-pull-master" type="button" class="shrink-0 min-h-[44px] px-4 py-2 rounded-xl bg-med-700 hover:bg-med-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Tarik Ulang dari Google Sheets
+          </button>
+        </div>
+        <div id="master-pull-feedback" role="status" aria-live="polite" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold"></div>
+      </div>
+
+      <!-- Opsi Cadangan Offline: Upload Excel/CSV atau Tempel Teks -->
+      <details class="bg-white rounded-2xl border border-slate-200 shadow-sm group">
+        <summary class="min-h-[52px] px-4 py-3 flex items-center justify-between cursor-pointer list-none text-sm font-semibold text-slate-800">
+          <span>Cadangan Offline: Upload Excel/CSV, Tempel Teks, atau Sampel</span>
+          <svg class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </summary>
+        <div class="px-4 pb-4 pt-3 border-t border-slate-100 space-y-4">
+          <!-- Upload Excel/CSV -->
+          <div class="space-y-2">
+            <label for="input-offline-file" class="flex flex-col items-center justify-center w-full min-h-[88px] p-3.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-med-700 bg-slate-50 cursor-pointer text-center transition-colors">
+              <span class="text-xs sm:text-sm font-semibold text-slate-900">Upload File Excel (.xlsx/.xls) atau CSV</span>
+              <span id="offline-file-label" class="text-[11px] text-slate-500 mt-0.5">Otomatis membaca tab worksheet atau sheet pertama</span>
+              <input id="input-offline-file" type="file" accept=".xlsx,.xls,.csv" class="sr-only" />
+            </label>
+          </div>
+
+          <!-- Tempel Teks -->
+          <div class="space-y-2">
+            <label for="textarea-manual-master" class="block text-xs font-semibold text-slate-700">
+              Tempel Teks Master (Format: Nama Obat | Kode | Group | Satuan | Stok Akhir)
+            </label>
+            <textarea
+              id="textarea-manual-master"
+              rows="4"
+              placeholder="seftRIAKSON 1 GR INJ | 100231 | INJEKSI | VIAL | 40"
+              class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder-slate-400"
+            ></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-save-manual-master" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-med-700 hover:bg-med-800 text-white text-xs font-semibold">
+                Muat Teks Manual
+              </button>
+              <button id="btn-reset-sample-master" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold">
+                Muat 35 Sampel Depo RI
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Pencarian & Daftar Master -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="sm:col-span-1 relative">
+            <label for="input-search-master" class="sr-only">Cari master obat</label>
+            <input
+              id="input-search-master"
+              type="search"
+              placeholder="Cari nama / kode..."
+              class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 placeholder-slate-400"
+            />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35" />
+            </svg>
+          </div>
+          <div>
+            <label for="select-master-group" class="sr-only">Filter Group</label>
+            <select id="select-master-group" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900">
+              <option value="ALL">Semua GROUP</option>
+            </select>
+          </div>
+          <div>
+            <label for="select-master-status" class="sr-only">Filter Status Pengisian</label>
+            <select id="select-master-status" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900">
+              <option value="ALL">Semua Status</option>
+              <option value="UNFILLED">Belum Diisi Real</option>
+              <option value="FILLED">Sudah Diisi Real</option>
+            </select>
+          </div>
+        </div>
+
+        <ul id="master-list" class="divide-y divide-slate-100 max-h-[460px] overflow-y-auto"></ul>
+      </div>
+    </section>
+
+    <!-- ===============================================================
+         TAB 3: HASIL SO
+         =============================================================== -->
+    <section id="panel-hasil" role="tabpanel" class="hidden space-y-4">
+
+      <!-- Ringkasan Angka -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-600">Total Input</div>
+          <div id="stat-so-total" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-600">Terkirim</div>
+          <div id="stat-so-synced" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-600">Pending / Gagal</div>
+          <div id="stat-so-pending" class="text-xl font-bold text-amber-700 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button id="btn-retry-pending" type="button" class="min-h-[44px] px-3 py-2 rounded-xl bg-med-700 hover:bg-med-800 text-white text-xs sm:text-sm font-semibold transition-colors">
+            Kirim Ulang Pending
+          </button>
+          <button id="btn-copy-tsv" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors">
+            Salin TSV (Sheets)
+          </button>
+          <button id="btn-export-csv" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition-colors">
+            Unduh CSV
+          </button>
+          <button id="btn-clear-all-so" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold transition-colors">
+            Hapus Riwayat
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="hasil-empty" class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 shadow-sm">
+        <div class="w-11 h-11 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900">Belum ada hasil input sesi ini</h3>
+        <p class="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+          Rekam suara atau pilih obat di tab Input, lalu tekan Simpan ke Spreadsheet.
+        </p>
+      </div>
+
+      <!-- Daftar Hasil SO -->
+      <ul id="hasil-list" class="space-y-2.5"></ul>
+    </section>
+
+    <!-- ===============================================================
+         TAB 4: KONEKSI (STANDALONE APPS SCRIPT + LINK SHEET BULANAN)
+         =============================================================== -->
+    <section id="panel-koneksi" role="tabpanel" class="hidden space-y-4">
+
+      <!-- Form Pengaturan Koneksi -->
+      <form id="settings-form" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4" novalidate>
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Koneksi Google Spreadsheet Bulanan</h2>
+          <p class="text-xs text-slate-600 mt-1">
+            Pasang URL Standalone Apps Script <strong>1 kali saja selamanya</strong>. Setiap bulan baru, cukup ganti <strong>Link Google Spreadsheet Bulan Ini</strong>.
+          </p>
+        </div>
+
+        <div>
+          <label for="setting-petugas" class="block text-xs font-semibold text-slate-700 mb-1">
+            Nama Petugas (Opsional)
+          </label>
+          <input
+            id="setting-petugas"
+            type="text"
+            placeholder="Contoh: Rina - Depo RI"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 placeholder-slate-400"
+          />
+        </div>
+
+        <div>
+          <label for="setting-api-url" class="block text-xs font-semibold text-slate-700 mb-1">
+            URL Web App Standalone Apps Script (Permanen)
+          </label>
+          <input
+            id="setting-api-url"
+            type="url"
+            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 placeholder-slate-400"
+          />
+        </div>
+
+        <div>
+          <label for="setting-sheet-url" class="block text-xs font-semibold text-slate-700 mb-1">
+            Link / URL Google Spreadsheet Bulan Ini
+          </label>
+          <input
+            id="setting-sheet-url"
+            type="text"
+            placeholder="https://docs.google.com/spreadsheets/d/1sXtPtrW6CC-3anPUmVv0TjD3gzxOZRJQ/edit..."
+            class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 placeholder-slate-400"
+          />
+          <div id="detected-sheet-id-box" class="mt-1.5 text-[11px] font-medium text-slate-600">
+            ID Spreadsheet terdeteksi: <code id="detected-sheet-id" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">-</code>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="setting-ws-name" class="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Tab Target
+            </label>
+            <input
+              id="setting-ws-name"
+              type="text"
+              value="worksheet"
+              placeholder="worksheet"
+              class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900"
+            />
+          </div>
+          <div>
+            <label for="setting-solalu-name" class="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Tab Master Lengkap
+            </label>
+            <input
+              id="setting-solalu-name"
+              type="text"
+              value="SO LALU"
+              placeholder="SO LALU"
+              class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900"
+            />
+          </div>
+        </div>
+
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <input id="setting-include-solalu" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-med-700 focus:ring-med-600" />
+          <span class="text-xs text-slate-700 leading-relaxed">
+            <strong class="text-slate-900">Sertakan juga master lengkap dari tab SO LALU</strong><br />
+            Memuat barang tambahan dari tab <code>SO LALU</code> yang belum ada di <code>worksheet</code> (pencarian tetap memprioritaskan <code>worksheet</code>).
+          </span>
+        </label>
+
+        <div id="conn-feedback" role="status" aria-live="polite" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-save-and-pull" type="submit" class="min-h-[48px] px-4 py-2.5 rounded-xl bg-med-700 hover:bg-med-800 text-white font-semibold text-sm transition-colors">
+            Simpan &amp; Tarik Master
+          </button>
+          <button id="btn-test-conn" type="button" class="min-h-[48px] px-4 py-2.5 rounded-xl border border-med-700 bg-med-50 hover:bg-med-100 text-med-800 font-semibold text-sm transition-colors">
+            Tes Koneksi
+          </button>
+        </div>
+
+        <!-- Bagikan Link Pengaturan ke Tim -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h3 class="text-xs font-bold text-slate-900">Bagikan ke HP Tim Depo RI</h3>
+            <p class="text-[11px] text-slate-600">
+              Rekan kerja cukup klik tautan ini agar otomatis terhubung ke Apps Script &amp; Spreadsheet bulan ini.
+            </p>
+          </div>
+          <button id="btn-copy-team-link" type="button" class="shrink-0 min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors">
+            Salin Link Pengaturan untuk Tim
+          </button>
+        </div>
+      </form>
+
+      <!-- Panduan 4 Langkah + Kode Standalone Code.gs -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Panduan Setup 1x Selamanya (Standalone Apps Script)</h2>
+          <ol class="mt-2 space-y-1.5 text-xs text-slate-700 list-decimal list-inside leading-relaxed">
+            <li>Buka <a href="https://script.google.com" target="_blank" rel="noopener" class="text-med-700 font-semibold underline">script.google.com</a> → klik <strong>New project</strong> (proyek mandiri, tidak terikat ke 1 file spreadsheet saja).</li>
+            <li>Hapus isi <code>Code.gs</code>, tempel kode di bawah ini, lalu klik <strong>Save</strong> (Ctrl+S).</li>
+            <li>Klik <strong>Deploy</strong> → <strong>New deployment</strong> → pilih <strong>Web app</strong>. Atur <em>Execute as: Me</em> dan <em>Who has access: Anyone</em>, lalu klik <strong>Deploy</strong> dan salin <strong>Web app URL</strong> ke kolom di atas.</li>
+            <li>Tempel <strong>Link Google Spreadsheet Bulan Ini</strong> di kolom atas lalu klik <strong>Simpan &amp; Tarik Master</strong>.</li>
+          </ol>
+          <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+            <strong>Catatan Penting Format File:</strong> Jika file stok opname bulanan di Google Drive masih berformat <code>.xlsx</code> (ada label hijau <em>XLSX</em> di sebelah nama file), buka file tersebut lalu klik <strong>File → Simpan sebagai Google Spreadsheet</strong> terlebih dahulu agar bisa dibaca dan ditulis oleh Apps Script.
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">Kode Standalone Apps Script (Code.gs)</span>
+            <button id="btn-copy-gas-code" type="button" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+              Salin Kode Code.gs
+            </button>
+          </div>
+          <pre id="gas-code-block" class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed overflow-x-auto max-h-80"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =================================================================
+       NAVIGASI BAWAH KHUSUS MOBILE (SATU JEMPOL)
+       ================================================================= -->
+  <nav
+    aria-label="Navigasi mobile"
+    role="tablist"
+    class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 bottom-nav-safe shadow-[0_-2px_10px_rgba(15,23,42,0.06)]"
+  >
+    <div class="grid grid-cols-4">
+      <button type="button" role="tab" data-tab="input" aria-selected="true" class="mobile-tab min-h-[56px] py-2 px-1 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-med-700 border-t-2 border-med-700">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8" />
+        </svg>
+        <span>Input</span>
+      </button>
+
+      <button type="button" role="tab" data-tab="master" aria-selected="false" class="mobile-tab min-h-[56px] py-2 px-1 flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 border-t-2 border-transparent">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+        </svg>
+        <span>Master</span>
+      </button>
+
+      <button type="button" role="tab" data-tab="hasil" aria-selected="false" class="mobile-tab min-h-[56px] py-2 px-1 flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 border-t-2 border-transparent relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span>Hasil SO</span>
+        <span id="mobile-hasil-badge" class="hidden absolute top-1.5 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
+
+      <button type="button" role="tab" data-tab="koneksi" aria-selected="false" class="mobile-tab min-h-[56px] py-2 px-1 flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500 border-t-2 border-transparent">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+        <span>Koneksi</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" role="status" aria-live="polite" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
+
+  <!-- Modal Konfirmasi Umum -->
+  <div id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-5 shadow-xl space-y-4">
+      <div class="space-y-1.5">
+        <h2 id="modal-confirm-title" class="text-base font-bold text-slate-900">Konfirmasi</h2>
+        <p id="modal-confirm-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-modal-cancel" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Batal
+        </button>
+        <button id="btn-modal-ok" type="button" class="min-h-[44px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">
+          Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Entri Hasil SO -->
+  <div id="modal-edit" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <form id="edit-entry-form" class="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-5 shadow-xl space-y-4" novalidate>
+      <div>
+        <h2 id="modal-edit-title" class="text-base font-bold text-slate-900">Koreksi Input SO</h2>
+        <p id="edit-drug-title" class="text-xs font-semibold text-med-700 mt-1 break-words"></p>
+      </div>
+      <input id="edit-entry-id" type="hidden" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="edit-real" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Real</label>
+          <input id="edit-real" type="number" inputmode="numeric" min="0" step="1" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900" />
+        </div>
+        <div>
+          <label for="edit-ed" class="block text-xs font-semibold text-slate-700 mb-1">ED Fisik</label>
+          <input id="edit-ed" type="text" inputmode="numeric" maxlength="10" placeholder="MM/YYYY" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900" />
+        </div>
+      </div>
+      <div id="edit-error" role="alert" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-edit-cancel" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Batal
+        </button>
+        <button type="submit" class="min-h-[44px] px-4 py-2 rounded-xl bg-med-700 hover:bg-med-800 text-white text-sm font-semibold">
+          Simpan &amp; Kirim Ulang
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. KONSTANTA, SAMPEL DEPO RAWAT INAP (~35 ITEM), & KODE CODE.GS
+      // =====================================================================
+      const STORAGE_KEYS = {
+        MASTER: 'so_depo_ri_v3_master',
+        ENTRIES: 'so_depo_ri_v3_entries',
+        SETTINGS: 'so_depo_ri_v3_settings'
+      };
+
+      const STANDARD_GROUPS = [
+        'TABLET', 'INJEKSI', 'INFUS', 'KULKAS', 'Narkotika', 'Psikotropika',
+        'SIRUP', 'SPRAY', 'TOPIKAL', 'Tetes Mata', 'Tetes Telinga',
+        'Alkes', 'BAHAN', 'BENANG', 'BHP', 'PROGRAM'
+      ];
+
+      // Kamus Alias Bawaan Farmasi RS
+      const PHARMACY_ALIASES = {
+        'pz': 'nacl 0.9%',
+        'nacl': 'nacl 0.9%',
+        'infus pz': 'nacl 0.9%',
+        'rl': 'ringer laktat',
+        'ringer': 'ringer laktat',
+        'pct': 'parasetamol',
+        'paracetamol': 'parasetamol',
+        'nac': 'asetilsistein',
+        'kcl': 'kalium klorida',
+        'd40': 'dekstrosa 40%',
+        'd5': 'dextrosa 5%',
+        'd10': 'dextrosa 10%',
+        'mp': 'methyl prednisolon',
+        'metil': 'methyl prednisolon',
+        'isdn': 'isosorbid dinitrat',
+        'spuit': 'disposable syringe',
+        'abocath': 'iv catheter',
+        'abokat': 'iv catheter',
+        'ett': 'endotracheal tube',
+        'ngt': 'stomach tube',
+        'kateter': 'foley catheter',
+        'handscoon': 'gloves',
+        'hanskun': 'gloves',
+        'handskun': 'gloves'
+      };
+
+      // ~35 Sampel Nyata Depo Rawat Inap (termasuk Tall Man Lettering & multi-batch)
+      const SAMPLE_MASTER = [
+        { source: 'worksheet', rowIndex: 5, kode: 'OBT-001', nama: 'seftRIAKSON 1 GR INJ', expSistem: '05/2029', group: 'INJEKSI', satuan: 'VIAL', stokAkhir: '45', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 6, kode: 'OBT-001', nama: 'seftRIAKSON 1 GR INJ', expSistem: '11/2027', group: 'INJEKSI', satuan: 'VIAL', stokAkhir: '12', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 7, kode: 'OBT-002', nama: 'sefoTAKSIM 1 GR INJ', expSistem: '08/2028', group: 'INJEKSI', satuan: 'VIAL', stokAkhir: '30', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 8, kode: 'OBT-003', nama: 'RANITIdin 50 MG INJ', expSistem: '09/2028', group: 'INJEKSI', satuan: 'AMPUL', stokAkhir: '85', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 9, kode: 'OBT-004', nama: 'diFENhidrAMIN 10 MG/ML INJ', expSistem: '04/2028', group: 'INJEKSI', satuan: 'AMPUL', stokAkhir: '25', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 10, kode: 'OBT-005', nama: 'doBUTamin 250 MG/5 ML INJ', expSistem: '07/2028', group: 'INJEKSI', satuan: 'VIAL', stokAkhir: '14', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 11, kode: 'OBT-006', nama: 'doPamin 200 MG/5 ML INJ', expSistem: '06/2028', group: 'INJEKSI', satuan: 'AMPUL', stokAkhir: '18', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 12, kode: 'OBT-007', nama: 'niKARdipin 10 MG/10 ML INJ', expSistem: '10/2028', group: 'INJEKSI', satuan: 'AMPUL', stokAkhir: '20', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 13, kode: 'OBT-008', nama: 'asam TRANEKSamat 500 MG INJ', expSistem: '12/2028', group: 'INJEKSI', satuan: 'AMPUL', stokAkhir: '60', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 14, kode: 'OBT-009', nama: 'OMEPRAZOLE 40 MG INJ', expSistem: '03/2029', group: 'INJEKSI', satuan: 'VIAL', stokAkhir: '55', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 15, kode: 'OBT-010', nama: 'KALIUM KLORIDA 7,46% 25 ML (KCl)', expSistem: '09/2028', group: 'INJEKSI', satuan: 'FLS', stokAkhir: '40', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 16, kode: 'OBT-011', nama: 'DEKSTROSA 40% 25 ML INJ', expSistem: '11/2028', group: 'INJEKSI', satuan: 'FLS', stokAkhir: '35', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 18, kode: 'INF-001', nama: 'NaCl 0,9% 500 ML INFUS', expSistem: '08/2028', group: 'INFUS', satuan: 'BOTOL', stokAkhir: '120', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 19, kode: 'INF-002', nama: 'RINGER LAKTAT 500 ML INFUS', expSistem: '07/2028', group: 'INFUS', satuan: 'BOTOL', stokAkhir: '110', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 20, kode: 'INF-003', nama: 'DEXTROSA 5% 500 ML INFUS', expSistem: '06/2028', group: 'INFUS', satuan: 'BOTOL', stokAkhir: '45', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 21, kode: 'INF-004', nama: 'DEXTROSA 10% 500 ML INFUS', expSistem: '05/2028', group: 'INFUS', satuan: 'BOTOL', stokAkhir: '24', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 22, kode: 'INF-005', nama: 'PARASETAMOL 1000 MG/100 ML INFUS', expSistem: '01/2029', group: 'INFUS', satuan: 'BOTOL', stokAkhir: '50', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 24, kode: 'TAB-001', nama: 'AMLODIPINE 5 MG TAB', expSistem: '02/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '310', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 25, kode: 'TAB-002', nama: 'AMLODIPINE 10 MG TAB', expSistem: '04/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '200', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 26, kode: 'TAB-003', nama: 'LEVOfloxacin 500 MG TAB', expSistem: '09/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '90', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 27, kode: 'TAB-004', nama: 'PARASETAMOL 500 MG TAB', expSistem: '11/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '450', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 28, kode: 'TAB-005', nama: 'asam MEFENamat 500 MG TAB', expSistem: '08/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '180', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 29, kode: 'TAB-006', nama: 'ASETILSISTEIN 200 MG KAPS', expSistem: '10/2028', group: 'TABLET', satuan: 'KAPSUL', stokAkhir: '160', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 30, kode: 'TAB-007', nama: 'METHYL PREDNISOLON 4 MG TAB', expSistem: '07/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '150', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 31, kode: 'TAB-008', nama: 'ISOSORBID DINITRAT 5 MG TAB', expSistem: '06/2028', group: 'TABLET', satuan: 'TABLET', stokAkhir: '95', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 33, kode: 'KLK-001', nama: 'NOVORAPID FLEXPEN 100 IU/ML', expSistem: '05/2028', group: 'KULKAS', satuan: 'PEN', stokAkhir: '16', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 34, kode: 'KLK-002', nama: 'ALBUMIN 20% 100 ML INFUS', expSistem: '08/2028', group: 'KULKAS', satuan: 'BOTOL', stokAkhir: '8', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 36, kode: 'NAR-001', nama: 'KodEIN 10 MG TAB', expSistem: '09/2028', group: 'Narkotika', satuan: 'TABLET', stokAkhir: '40', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 37, kode: 'NAR-002', nama: 'FENTANYL 0,05 MG/ML INJ', expSistem: '07/2028', group: 'Narkotika', satuan: 'AMPUL', stokAkhir: '15', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 39, kode: 'PSI-001', nama: 'DIAZEPAM 5 MG/ML INJ', expSistem: '10/2028', group: 'Psikotropika', satuan: 'AMPUL', stokAkhir: '20', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 41, kode: 'SRP-001', nama: 'PARASETAMOL 120 MG/5 ML SIRUP', expSistem: '06/2028', group: 'SIRUP', satuan: 'BOTOL', stokAkhir: '25', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 43, kode: 'TOP-001', nama: 'GENTAMICIN 0,1% SALEP KULIT', expSistem: '11/2028', group: 'TOPIKAL', satuan: 'TUBE', stokAkhir: '18', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 45, kode: 'TM-001', nama: 'LEVOFLOXACIN 0,5% TETES MATA', expSistem: '08/2028', group: 'Tetes Mata', satuan: 'BOTOL', stokAkhir: '10', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 47, kode: 'ALK-001', nama: 'DISPOSABLE SYRINGE 3 CC', expSistem: '12/2029', group: 'Alkes', satuan: 'PCS', stokAkhir: '250', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 48, kode: 'ALK-002', nama: 'IV CATHETER NO 20G', expSistem: '10/2029', group: 'Alkes', satuan: 'PCS', stokAkhir: '100', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 49, kode: 'ALK-003', nama: 'FOLEY CATHETER NO 16', expSistem: '09/2029', group: 'Alkes', satuan: 'PCS', stokAkhir: '35', real: '', edFisik: '' },
+        { source: 'worksheet', rowIndex: 50, kode: 'ALK-004', nama: 'GLOVES EXAM NON STERIL M', expSistem: '01/2030', group: 'Alkes', satuan: 'BOX', stokAkhir: '12', real: '', edFisik: '' }
+      ];
+
+      // Kode Standalone Google Apps Script (Code.gs) — 1x Deploy Selamanya
+      const GAS_CODE_TEMPLATE = `/**
+ * Standalone Google Apps Script — Stok Opname Suara Depo Rawat Inap
+ * Cukup di-deploy 1x selamanya. Link / ID Spreadsheet bulanan dikirim dari aplikasi.
+ *
+ * Endpoint GET:
+ *   ?action=ping&spreadsheetId=...
+ *   ?action=getMaster&spreadsheetId=...&sheetName=worksheet&soLaluName=SO%20LALU&includeSoLalu=true
+ *
+ * Endpoint POST (body JSON text/plain):
+ *   { action: 'submit', spreadsheetId, sheetName, items: [{ rowIndex, kode, nama, group, satuan, real, edFisik, saveMode, source }] }
+ */
+
+function doGet(e) {
+  try {
+    var p = (e && e.parameter) ? e.parameter : {};
+    var action = p.action || 'ping';
+    var ssId = String(p.spreadsheetId || '').trim();
+
+    if (!ssId) {
+      return jsonOut({ ok: false, error: 'Parameter spreadsheetId wajib diisi.' });
+    }
+
+    var ss;
+    try {
+      ss = SpreadsheetApp.openById(ssId);
+    } catch (openErr) {
+      return jsonOut({
+        ok: false,
+        error: 'Tidak dapat membuka Spreadsheet. Pastikan file sudah berbentuk Google Spreadsheet (bukan .xlsx) dan akun Anda memiliki izin edit.'
+      });
+    }
+
+    if (action === 'ping') {
+      var sheets = ss.getSheets().map(function(s) { return s.getName(); });
+      return jsonOut({
+        ok: true,
+        message: 'Terhubung ke: ' + ss.getName(),
+        spreadsheetName: ss.getName(),
+        sheets: sheets
+      });
+    }
+
+    if (action === 'getMaster') {
+      var wsName = String(p.sheetName || 'worksheet').trim();
+      var soLaluName = String(p.soLaluName || 'SO LALU').trim();
+      var includeSoLalu = String(p.includeSoLalu || 'false').toLowerCase() === 'true';
+
+      var ws = findSheetCaseInsensitive(ss, wsName);
+      if (!ws) {
+        return jsonOut({ ok: false, error: 'Tab "' + wsName + '" tidak ditemukan di spreadsheet ini.' });
+      }
+
+      var wsItems = readWorksheetItems(ws);
+      var allItems = wsItems.slice();
+
+      if (includeSoLalu) {
+        var slSheet = findSheetCaseInsensitive(ss, soLaluName);
+        if (slSheet) {
+          var existingKeys = {};
+          wsItems.forEach(function(it) {
+            if (it.kode) existingKeys['K:' + it.kode.toUpperCase()] = true;
+            if (it.nama) existingKeys['N:' + it.nama.toUpperCase()] = true;
+          });
+          var slItems = readSoLaluItems(slSheet, existingKeys);
+          allItems = allItems.concat(slItems);
+        }
+      }
+
+      return jsonOut({
+        ok: true,
+        spreadsheetName: ss.getName(),
+        worksheetCount: wsItems.length,
+        totalCount: allItems.length,
+        items: allItems
+      });
+    }
+
+    return jsonOut({ ok: false, error: 'Action tidak dikenal: ' + action });
+  } catch (err) {
+    return jsonOut({ ok: false, error: err.message || String(err) });
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+
+    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var payload = JSON.parse(raw);
+    var ssId = String(payload.spreadsheetId || '').trim();
+    var wsName = String(payload.sheetName || 'worksheet').trim();
+    var items = Array.isArray(payload.items) ? payload.items : [];
+
+    if (!ssId) return jsonOut({ ok: false, error: 'spreadsheetId kosong.' });
+
+    var ss = SpreadsheetApp.openById(ssId);
+    var ws = findSheetCaseInsensitive(ss, wsName);
+    if (!ws) return jsonOut({ ok: false, error: 'Tab "' + wsName + '" tidak ditemukan.' });
+
+    var meta = detectWorksheetHeaders(ws);
+    if (meta.colReal < 0 || meta.colEdFisik < 0) {
+      return jsonOut({
+        ok: false,
+        error: 'Kolom header "Real" atau "ED FISIK" tidak ditemukan di tab ' + ws.getName()
+      });
+    }
+
+    var lastRow = ws.getLastRow();
+    var lastCol = ws.getLastColumn();
+    var allValues = lastRow > 0 ? ws.getRange(1, 1, lastRow, lastCol).getValues() : [];
+    var results = [];
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var targetRow = -1;
+
+      // 1. Cek rowIndex langsung jika berasal dari worksheet dan masih cocok nama/kodenya
+      if (it.rowIndex && it.rowIndex > meta.headerRow && it.rowIndex <= allValues.length) {
+        var rCheck = allValues[it.rowIndex - 1];
+        var cKode = meta.colKode >= 0 ? String(rCheck[meta.colKode] || '').trim().toUpperCase() : '';
+        var cNama = meta.colNama >= 0 ? String(rCheck[meta.colNama] || '').trim().toUpperCase() : '';
+        if (
+          (it.kode && cKode === String(it.kode).trim().toUpperCase()) ||
+          (it.nama && cNama === String(it.nama).trim().toUpperCase())
+        ) {
+          targetRow = it.rowIndex;
+        }
+      }
+
+      // 2. Jika belum ketemu, cari berdasarkan Kode atau Nama di seluruh baris worksheet
+      if (targetRow < 0) {
+        var wantKode = String(it.kode || '').trim().toUpperCase();
+        var wantNama = String(it.nama || '').trim().toUpperCase();
+        for (var r = meta.headerRow; r < allValues.length; r++) {
+          var rowKode = meta.colKode >= 0 ? String(allValues[r][meta.colKode] || '').trim().toUpperCase() : '';
+          var rowNama = meta.colNama >= 0 ? String(allValues[r][meta.colNama] || '').trim().toUpperCase() : '';
+          if ((wantKode && rowKode === wantKode) || (wantNama && rowNama === wantNama)) {
+            targetRow = r + 1;
+            break;
+          }
+        }
+      }
+
+      var qtyInput = Number(it.real);
+      if (isNaN(qtyInput)) qtyInput = 0;
+      var edInput = String(it.edFisik || '').trim();
+      var saveMode = it.saveMode === 'add' ? 'add' : 'replace';
+
+      // 3. Jika barang dari SO LALU dan belum ada di worksheet, tambahkan di baris kosong bawah
+      if (targetRow < 0) {
+        targetRow = ws.getLastRow() + 1;
+        var newRow = new Array(lastCol).fill('');
+        if (meta.colKode >= 0) newRow[meta.colKode] = it.kode || '';
+        if (meta.colNama >= 0) newRow[meta.colNama] = it.nama || '';
+        if (meta.colGroup >= 0) newRow[meta.colGroup] = it.group || 'SO LALU';
+        if (meta.colSatuan >= 0) newRow[meta.colSatuan] = it.satuan || '';
+        newRow[meta.colReal] = qtyInput;
+        newRow[meta.colEdFisik] = edInput;
+        ws.getRange(targetRow, 1, 1, lastCol).setValues([newRow]);
+        allValues.push(newRow);
+        results.push({ id: it.id, rowIndex: targetRow, finalReal: qtyInput, created: true });
+      } else {
+        var finalReal = qtyInput;
+        if (saveMode === 'add') {
+          var prevVal = ws.getRange(targetRow, meta.colReal + 1).getValue();
+          var prevNum = Number(prevVal);
+          finalReal = (isNaN(prevNum) ? 0 : prevNum) + qtyInput;
+        }
+        ws.getRange(targetRow, meta.colReal + 1).setValue(finalReal);
+        if (edInput !== '') {
+          // Format teks agar MM/YYYY tidak diubah otomatis jadi tanggal acak oleh Sheets
+          var edCell = ws.getRange(targetRow, meta.colEdFisik + 1);
+          edCell.setNumberFormat('@');
+          edCell.setValue(edInput);
+        }
+        results.push({ id: it.id, rowIndex: targetRow, finalReal: finalReal, created: false });
+      }
+    }
+
+    return jsonOut({
+      ok: true,
+      processed: results.length,
+      results: results
+    });
+  } catch (err) {
+    return jsonOut({ ok: false, error: err.message || String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function findSheetCaseInsensitive(ss, name) {
+  var target = String(name || '').trim().toLowerCase();
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].getName().trim().toLowerCase() === target) return sheets[i];
+  }
+  return null;
+}
+
+function detectWorksheetHeaders(ws) {
+  var scanRows = Math.min(10, ws.getLastRow());
+  var lastCol = ws.getLastColumn();
+  var data = scanRows > 0 ? ws.getRange(1, 1, scanRows, lastCol).getValues() : [];
+
+  var meta = {
+    headerRow: 3,
+    colId: -1, colKode: -1, colNama: -1, colExp: -1,
+    colGroup: -1, colSatuan: -1, colAkhir: -1, colEdFisik: -1, colReal: -1
+  };
+
+  for (var r = 0; r < data.length; r++) {
+    var row = data[r].map(function(c) { return String(c || '').trim().toUpperCase(); });
+    var idxNama = row.indexOf('NAMA BARANG');
+    var idxReal = row.indexOf('REAL');
+    if (idxNama >= 0 || idxReal >= 0) {
+      meta.headerRow = r + 1;
+      for (var c = 0; c < row.length; c++) {
+        var h = row[c];
+        if (h === 'ID BARANG' || h === 'ID') meta.colId = c;
+        else if (h === 'KODE BARANG' || h === 'KODE') meta.colKode = c;
+        else if (h === 'NAMA BARANG' || h === 'NAMA OBAT') meta.colNama = c;
+        else if (h === 'EXP DATE' || h === 'EXP' || h === 'ED SISTEM') meta.colExp = c;
+        else if (h === 'GROUP' || h === 'GRUP' || h === 'KELOMPOK') meta.colGroup = c;
+        else if (h === 'SATUAN' || h === 'UNIT') meta.colSatuan = c;
+        else if (h === 'AKHIR' || h === 'STOK AKHIR' || h === 'STOK SISTEM') meta.colAkhir = c;
+        else if (h === 'ED FISIK' || h === 'ED_FISIK') meta.colEdFisik = c;
+        else if (h === 'REAL') meta.colReal = c;
+      }
+      break;
+    }
+  }
+  return meta;
+}
+
+function readWorksheetItems(ws) {
+  var meta = detectWorksheetHeaders(ws);
+  var lastRow = ws.getLastRow();
+  var lastCol = ws.getLastColumn();
+  if (lastRow <= meta.headerRow) return [];
+
+  var vals = ws.getRange(meta.headerRow + 1, 1, lastRow - meta.headerRow, lastCol).getDisplayValues();
+  var items = [];
+  var currentGroup = '';
+
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    var idVal = meta.colId >= 0 ? String(r[meta.colId] || '').trim() : '';
+    var kode = meta.colKode >= 0 ? String(r[meta.colKode] || '').trim() : '';
+    var nama = meta.colNama >= 0 ? String(r[meta.colNama] || '').trim() : '';
+    var grp = meta.colGroup >= 0 ? String(r[meta.colGroup] || '').trim() : '';
+
+    // Lewati baris pembatas grup (ID & Kode kosong, hanya teks grup di awal baris)
+    if (!idVal && !kode) {
+      var possibleGroup = nama || grp || String(r[0] || '').trim();
+      if (possibleGroup && possibleGroup.length < 30) currentGroup = possibleGroup;
+      continue;
+    }
+    if (!nama) continue;
+
+    if (grp) currentGroup = grp;
+
+    items.push({
+      source: 'worksheet',
+      rowIndex: meta.headerRow + 1 + i,
+      kode: kode,
+      nama: nama,
+      expSistem: meta.colExp >= 0 ? String(r[meta.colExp] || '').trim() : '',
+      group: grp || currentGroup || 'LAINNYA',
+      satuan: meta.colSatuan >= 0 ? String(r[meta.colSatuan] || '').trim() : '',
+      stokAkhir: meta.colAkhir >= 0 ? String(r[meta.colAkhir] || '').trim() : '',
+      real: meta.colReal >= 0 ? String(r[meta.colReal] || '').trim() : '',
+      edFisik: meta.colEdFisik >= 0 ? String(r[meta.colEdFisik] || '').trim() : ''
+    });
+  }
+  return items;
+}
+
+function readSoLaluItems(sheet, existingKeys) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2) return [];
+
+  var scan = Math.min(8, lastRow);
+  var headData = sheet.getRange(1, 1, scan, lastCol).getDisplayValues();
+  var headerRow = 1;
+  var colKode = -1, colNama = -1, colDepo = -1;
+
+  for (var r = 0; r < headData.length; r++) {
+    var rowUp = headData[r].map(function(x) { return String(x || '').trim().toUpperCase(); });
+    for (var c = 0; c < rowUp.length; c++) {
+      if (rowUp[c] === 'KODE' || rowUp[c] === 'KODE BARANG') colKode = c;
+      if (rowUp[c] === 'NAMA BARANG' || rowUp[c] === 'NAMA OBAT') colNama = c;
+      if (rowUp[c].indexOf('DEPO RI') >= 0 || rowUp[c] === 'DEPO RAWAT INAP') colDepo = c;
+    }
+    if (colNama >= 0) {
+      headerRow = r + 1;
+      break;
+    }
+  }
+  if (colNama < 0) return [];
+
+  var vals = sheet.getRange(headerRow + 1, 1, lastRow - headerRow, lastCol).getDisplayValues();
+  var extra = [];
+  for (var i = 0; i < vals.length; i++) {
+    var kode = colKode >= 0 ? String(vals[i][colKode] || '').trim() : '';
+    var nama = String(vals[i][colNama] || '').trim();
+    if (!nama) continue;
+    if ((kode && existingKeys['K:' + kode.toUpperCase()]) || existingKeys['N:' + nama.toUpperCase()]) {
+      continue;
+    }
+    extra.push({
+      source: 'SO Lalu',
+      rowIndex: null,
+      kode: kode,
+      nama: nama,
+      expSistem: '',
+      group: 'SO LALU',
+      satuan: '',
+      stokAkhir: colDepo >= 0 ? String(vals[i][colDepo] || '').trim() : '',
+      real: '',
+      edFisik: ''
+    });
+  }
+  return extra;
+}
+
+function jsonOut(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+      // =====================================================================
+      // 2. STATE APLIKASI
+      // =====================================================================
+      let masterItems = [];
+      let entries = [];
+      let settings = {
+        petugas: '',
+        apiUrl: '',
+        sheetUrl: '',
+        spreadsheetId: '',
+        wsName: 'worksheet',
+        soLaluName: 'SO LALU',
+        includeSoLalu: false
+      };
+
+      let inputMode = 'free'; // 'free' | 'group'
+      let activeGroup = 'ALL';
+      let unfilledOnly = true;
+      let groupList = [];
+      let groupIndex = 0;
+
+      let selectedDrug = null;
+      let currentCandidates = [];
+
+      let recognition = null;
+      let isRecording = false;
+      let toastTimer = null;
+      let confirmCallback = null;
+
+      // =====================================================================
+      // 3. UTILITAS UMUM
+      // =====================================================================
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function formatTimestamp(date) {
+        const p = (n) => String(n).padStart(2, '0');
+        return `${p(date.getDate())}/${p(date.getMonth() + 1)}/${date.getFullYear()} ${p(date.getHours())}:${p(date.getMinutes())}`;
+      }
+
+      function extractSpreadsheetId(input) {
+        const raw = String(input || '').trim();
+        if (!raw) return '';
+        const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/i);
+        if (match) return match[1];
+        // Jika user langsung menempelkan ID tanpa URL penuh
+        if (/^[a-zA-Z0-9-_]{20,}$/.test(raw)) return raw;
+        return '';
+      }
+
+      function parseEdDate(edStr) {
+        const s = String(edStr || '').trim();
+        if (!s) return { valid: true, date: null };
+        let m = s.match(/^(0[1-9]|1[0-2])\/(20\d{2})$/);
+        if (m) {
+          return { valid: true, date: new Date(parseInt(m[2], 10), parseInt(m[1], 10) - 1, 28) };
+        }
+        m = s.match(/^(0[1-9]|[12]\d|3[01])[-/](0[1-9]|1[0-2])[-/](20\d{2})$/);
+        if (m) {
+          return { valid: true, date: new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10)) };
+        }
+        return { valid: false, date: null };
+      }
+
+      function isEdNear(edStr) {
+        const parsed = parseEdDate(edStr);
+        if (!parsed.valid || !parsed.date) return false;
+        const now = new Date();
+        const diffMs = parsed.date.getTime() - now.getTime();
+        const diffDays = diffMs / (1000 * 60 * 60 * 24);
+        return diffDays < 180; // Kurang dari ~6 bulan
+      }
+
+      function isConnected() {
+        return Boolean((settings.apiUrl || '').trim() && (settings.spreadsheetId || '').trim());
+      }
+
+      function openConfirmModal(title, desc, okLabel, onConfirm) {
+        $('modal-confirm-title').textContent = title;
+        $('modal-confirm-desc').textContent = desc;
+        $('btn-modal-ok').textContent = okLabel || 'Lanjutkan';
+        confirmCallback = onConfirm;
+        const modal = $('modal-confirm');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        $('btn-modal-cancel').focus();
+      }
+
+      function closeConfirmModal() {
+        confirmCallback = null;
+        const modal = $('modal-confirm');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =====================================================================
+      // 4. LOCALSTORAGE & PARAMETER URL TIM
+      // =====================================================================
+      function saveMaster() {
+        try { localStorage.setItem(STORAGE_KEYS.MASTER, JSON.stringify(masterItems)); }
+        catch (e) { showToast('Penyimpanan lokal penuh.'); }
+      }
+
+      function saveEntries() {
+        try { localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(entries)); }
+        catch (e) { showToast('Penyimpanan lokal penuh.'); }
+      }
+
+      function saveSettings() {
+        try { localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings)); }
+        catch (e) { showToast('Gagal menyimpan pengaturan.'); }
+      }
+
+      function loadAllState() {
+        try {
+          const m = localStorage.getItem(STORAGE_KEYS.MASTER);
+          masterItems = m ? JSON.parse(m) : SAMPLE_MASTER.map((it, i) => ({ ...it, uid: 'm_' + i }));
+        } catch (e) {
+          masterItems = SAMPLE_MASTER.map((it, i) => ({ ...it, uid: 'm_' + i }));
+        }
+
+        try {
+          const e = localStorage.getItem(STORAGE_KEYS.ENTRIES);
+          entries = e ? JSON.parse(e) : [];
+        } catch (e) {
+          entries = [];
+        }
+
+        try {
+          const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          if (s) settings = { ...settings, ...JSON.parse(s) };
+        } catch (e) {}
+
+        // Baca query params untuk link pengaturan tim (?api=...&sheet=...&tab=...&solalu=...)
+        try {
+          const params = new URLSearchParams(window.location.search);
+          let updated = false;
+          if (params.get('api')) {
+            settings.apiUrl = params.get('api').trim();
+            updated = true;
+          }
+          if (params.get('sheet')) {
+            const sh = params.get('sheet').trim();
+            settings.sheetUrl = sh.startsWith('http') ? sh : `https://docs.google.com/spreadsheets/d/${sh}/edit`;
+            settings.spreadsheetId = extractSpreadsheetId(settings.sheetUrl);
+            updated = true;
+          }
+          if (params.get('tab')) {
+            settings.wsName = params.get('tab').trim();
+            updated = true;
+          }
+          if (params.get('solalu')) {
+            settings.soLaluName = params.get('solalu').trim();
+            updated = true;
+          }
+          if (params.get('inc') === '1') {
+            settings.includeSoLalu = true;
+            updated = true;
+          }
+          if (updated) {
+            saveSettings();
+            setTimeout(() => showToast('Pengaturan tim diterapkan otomatis!'), 350);
+          }
+        } catch (e) {}
+      }
+
+      // =====================================================================
+      // 5. NORMALISASI FONETIK FARMASI, ALIAS RS, & FUZZY MATCHING
+      // =====================================================================
+      function expandPharmacyAliases(text) {
+        let s = String(text || '').toLowerCase();
+        // Ganti frasa/kata alias yang cocok persis batas kata
+        const keys = Object.keys(PHARMACY_ALIASES).sort((a, b) => b.length - a.length);
+        for (const k of keys) {
+          const reg = new RegExp(`\\b${k}\\b`, 'gi');
+          if (reg.test(s)) {
+            s = s.replace(reg, PHARMACY_ALIASES[k]);
+          }
+        }
+        return s;
+      }
+
+      function phoneticNormalize(text) {
+        if (!text) return '';
+        // Lowercase mengatasi Tall Man Lettering (seftRIAKSON, LEVOfloxacin, dll.)
+        let s = expandPharmacyAliases(String(text).toLowerCase());
+        s = s.replace(/(\d),(\d)/g, '$1.$2');
+        s = s.replace(/[^a-z0-9.%\s]/g, ' ');
+        s = s
+          .replace(/ph/g, 'f')
+          .replace(/ch/g, 'k')
+          .replace(/th/g, 't')
+          .replace(/ae/g, 'e')
+          .replace(/oe/g, 'u')
+          .replace(/x/g, 'ks')
+          .replace(/c(?=[eiy])/g, 's')
+          .replace(/c/g, 'k')
+          .replace(/y/g, 'i')
+          .replace(/z/g, 's')
+          .replace(/v/g, 'f')
+          .replace(/q/g, 'k');
+        s = s.replace(/([a-z])\1+/g, '$1');
+        s = s
+          .replace(/\bgram\b/g, 'gr')
+          .replace(/\bmiligram\b/g, 'mg')
+          .replace(/\bmili\b/g, 'ml')
+          .replace(/\btablet\b/g, 'tab')
+          .replace(/\bkapsul\b/g, 'kaps')
+          .replace(/\binjeksi\b/g, 'inj');
+        return s.replace(/\s+/g, ' ').trim();
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length;
+        const n = b.length;
+        if (m === 0) return n;
+        if (n === 0) return m;
+        const dp = new Array(n + 1);
+        for (let j = 0; j <= n; j++) dp[j] = j;
+        for (let i = 1; i <= m; i++) {
+          let prev = dp[0];
+          dp[0] = i;
+          for (let j = 1; j <= n; j++) {
+            const tmp = dp[j];
+            dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+            prev = tmp;
+          }
+        }
+        return dp[n];
+      }
+
+      function strSim(a, b) {
+        if (!a || !b) return 0;
+        if (a === b) return 1;
+        const maxLen = Math.max(a.length, b.length);
+        return maxLen ? Math.max(0, 1 - levenshtein(a, b) / maxLen) : 1;
+      }
+
+      function scoreMatch(qNorm, qTokens, qNums, targetRaw) {
+        const tNorm = phoneticNormalize(targetRaw);
+        if (!tNorm) return 0;
+        if (qNorm === tNorm) return 1;
+
+        const tTokens = tNorm.split(' ').filter(Boolean);
+        const tNums = tNorm.match(/\d+(?:\.\d+)?/g) || [];
+
+        let tokenSum = 0;
+        for (const qt of qTokens) {
+          let best = 0;
+          for (const tt of tTokens) {
+            if (qt === tt) { best = 1; break; }
+            if (tt.startsWith(qt) || qt.startsWith(tt)) {
+              const ratio = Math.min(qt.length, tt.length) / Math.max(qt.length, tt.length);
+              best = Math.max(best, 0.74 + 0.24 * ratio);
+            }
+            const s = strSim(qt, tt);
+            if (s > best) best = s;
+          }
+          tokenSum += best;
+        }
+        const tokenAvg = qTokens.length ? tokenSum / qTokens.length : 0;
+
+        const cQ = qNorm.replace(/\s+/g, '');
+        const cT = tNorm.replace(/\s+/g, '');
+        let fullSim = strSim(cQ, cT);
+        if (cT.includes(cQ) && cQ.length >= 2) fullSim = Math.max(fullSim, 0.87);
+
+        let score = tokenAvg * 0.72 + fullSim * 0.28;
+
+        // Bedakan kekuatan obat LASA (mis. Amlodipin 5 vs 10)
+        if (qNums.length > 0 && tNums.length > 0) {
+          const allMatch = qNums.every((n) => tNums.includes(n));
+          score = allMatch ? Math.min(0.99, score + 0.13) : Math.max(0, score - 0.18);
+        }
+
+        return Math.min(1, Math.max(0, score));
+      }
+
+      function findTopCandidates(query, limit = 3) {
+        const qNorm = phoneticNormalize(query);
+        if (!qNorm || !masterItems.length) return [];
+
+        const qTokens = qNorm.split(' ').filter(Boolean);
+        const qNums = qNorm.match(/\d+(?:\.\d+)?/g) || [];
+        const rawLower = String(query || '').trim().toLowerCase();
+
+        const scored = masterItems.map((item) => {
+          let s = scoreMatch(qNorm, qTokens, qNums, item.nama);
+
+          if (item.kode) {
+            const kLow = item.kode.toLowerCase();
+            if (kLow === rawLower) s = 1;
+            else if (kLow.includes(rawLower) && rawLower.length >= 3) s = Math.max(s, 0.9);
+          }
+
+          // Prioritas pencarian: utamakan barang di worksheet di atas SO Lalu
+          const sourceBoost = item.source === 'worksheet' ? 0.045 : 0;
+          const rankScore = Math.min(1.05, s + sourceBoost);
+
+          return {
+            item,
+            rawScore: s,
+            rankScore,
+            percent: Math.round(Math.min(1, s) * 100)
+          };
+        });
+
+        scored.sort((a, b) => b.rankScore - a.rankScore);
+
+        // Dedup nama obat yang punya beberapa batch di worksheet agar 3 kandidat teratas tetap beragam
+        const picked = [];
+        const seenNames = new Set();
+        for (const c of scored) {
+          if (c.percent < 22) break;
+          const key = (c.item.nama || '').toUpperCase() + '|' + c.item.source;
+          if (seenNames.has(key)) continue;
+          seenNames.add(key);
+          picked.push(c);
+          if (picked.length >= limit) break;
+        }
+        return picked;
+      }
+
+      function getBatchesForDrug(item) {
+        if (!item || item.source !== 'worksheet') return [];
+        const targetName = (item.nama || '').trim().toUpperCase();
+        return masterItems.filter(
+          (m) => m.source === 'worksheet' && (m.nama || '').trim().toUpperCase() === targetName
+        );
+      }
+
+      // =====================================================================
+      // 6. PARSER SUARA BAHASA INDONESIA (NAMA OBAT, REAL, ED FISIK)
+      // =====================================================================
+      const MONTH_MAP = {
+        januari: '01', jan: '01',
+        februari: '02', feb: '02', pebruari: '02', peb: '02',
+        maret: '03', mar: '03',
+        april: '04', apr: '04',
+        mei: '05', may: '05',
+        juni: '06', jun: '06',
+        juli: '07', jul: '07',
+        agustus: '08', agu: '08', ags: '08', aug: '08',
+        september: '09', sep: '09', sept: '09',
+        oktober: '10', okt: '10', oct: '10',
+        november: '11', nov: '11', nopember: '11', nop: '11',
+        desember: '12', des: '12', dec: '12'
+      };
+
+      const DIGIT_WORD = {
+        kosong: '0', nol: '0', satu: '1', dua: '2', tiga: '3',
+        empat: '4', lima: '5', enam: '6', tujuh: '7', delapan: '8', sembilan: '9'
+      };
+
+      const NUM_WORD_VAL = {
+        nol: 0, kosong: 0, satu: 1, dua: 2, tiga: 3, empat: 4,
+        lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9,
+        sepuluh: 10, sebelas: 11, seratus: 100, seribu: 1000
+      };
+
+      const COMMON_STRENGTHS = new Set([
+        '1', '2', '3', '4', '5', '10', '15', '16', '18', '20', '22', '24', '25',
+        '30', '40', '50', '75', '80', '100', '120', '125', '150', '200', '250', '300', '400', '500', '1000'
+      ]);
+
+      function parseCardinal(words) {
+        if (!words.length) return null;
+        const hasMult = words.some((w) => ['belas', 'puluh', 'ratus', 'ribu', 'sepuluh', 'sebelas', 'seratus', 'seribu'].includes(w));
+        if (!hasMult && words.length > 1) {
+          return words.map((w) => DIGIT_WORD[w] ?? '').join('');
+        }
+        let total = 0;
+        let current = 0;
+        for (const w of words) {
+          if (w === 'ribu') { total += (current || 1) * 1000; current = 0; }
+          else if (w === 'seribu') { total += 1000; }
+          else if (w === 'ratus') { current = (current || 1) * 100; }
+          else if (w === 'seratus') { current += 100; }
+          else if (w === 'puluh') { current = (current || 1) * 10; }
+          else if (w === 'belas') { current = (current || 1) + 10; }
+          else if (w in NUM_WORD_VAL) { current += NUM_WORD_VAL[w]; }
+        }
+        return total + current;
+      }
+
+      function convertSpokenNumbers(text) {
+        let s = String(text || '').toLowerCase();
+        const dKeys = Object.keys(DIGIT_WORD).join('|');
+        s = s.replace(new RegExp(`\\b(${dKeys})\\s+(${dKeys})\\s+(${dKeys})\\s+(${dKeys})\\b`, 'g'),
+          (_, a, b, c, d) => DIGIT_WORD[a] + DIGIT_WORD[b] + DIGIT_WORD[c] + DIGIT_WORD[d]);
+        s = s.replace(new RegExp(`\\b(kosong|nol)\\s+(${dKeys})\\b`, 'g'),
+          (_, z, d) => '0' + DIGIT_WORD[d]);
+
+        const tokens = s.split(/(\s+|,)/);
+        const out = [];
+        const isNum = (w) => w in NUM_WORD_VAL || ['belas', 'puluh', 'ratus', 'ribu'].includes(w);
+
+        let i = 0;
+        while (i < tokens.length) {
+          if (isNum(tokens[i])) {
+            const grp = [];
+            let j = i;
+            while (j < tokens.length) {
+              if (/^\s+$/.test(tokens[j])) { j++; continue; }
+              if (isNum(tokens[j])) { grp.push(tokens[j]); j++; } else { break; }
+            }
+            const val = parseCardinal(grp);
+            if (val !== null) {
+              out.push(String(val));
+              i = j;
+              continue;
+            }
+          }
+          out.push(tokens[i]);
+          i++;
+        }
+        return out.join('');
+      }
+
+      function normYear(yStr) {
+        const y = parseInt(yStr, 10);
+        if (isNaN(y)) return null;
+        if (yStr.length === 2) return '20' + yStr;
+        if (y >= 2000 && y <= 2099) return String(y);
+        return null;
+      }
+
+      function parseVoiceUtterance(rawText) {
+        const clean = String(rawText || '').trim();
+        if (!clean) return { drugQuery: '', real: '', ed: '' };
+
+        let work = convertSpokenNumbers(clean);
+        let ed = '';
+        const mKeys = Object.keys(MONTH_MAP).join('|');
+
+        // 1. DD Bulan YYYY (mis. "15 Oktober 2028" -> "15-10-2028")
+        const dmyWord = work.match(new RegExp(`\\b(?:ed\\s*)?(0?[1-9]|[12]\\d|3[01])\\s+(${mKeys})\\s*[-/\\s]?\\s*(\\d{2,4})\\b`, 'i'));
+        if (dmyWord) {
+          const dd = dmyWord[1].padStart(2, '0');
+          const mm = MONTH_MAP[dmyWord[2].toLowerCase()];
+          const yyyy = normYear(dmyWord[3]);
+          if (mm && yyyy) {
+            ed = `${dd}-${mm}-${yyyy}`;
+            work = work.replace(dmyWord[0], ' ');
+          }
+        }
+
+        // 2. Bulan YYYY / YY (mis. "Oktober 2028", "Mei 28")
+        if (!ed) {
+          const myWord = work.match(new RegExp(`\\b(?:ed\\s*)?(${mKeys})\\s*[-/\\s]?\\s*(\\d{2,4})\\b`, 'i'));
+          if (myWord) {
+            const mm = MONTH_MAP[myWord[1].toLowerCase()];
+            const yyyy = normYear(myWord[2]);
+            if (mm && yyyy) {
+              ed = `${mm}/${yyyy}`;
+              work = work.replace(myWord[0], ' ');
+            }
+          }
+        }
+
+        // 3. DD-MM-YYYY atau DD/MM/YYYY
+        if (!ed) {
+          const dmyNum = work.match(/\b(?:ed\s*)?(0?[1-9]|[12]\d|3[01])\s*[/-]\s*(0?[1-9]|1[0-2])\s*[/-]\s*(\d{2}|\d{4})\b/i);
+          if (dmyNum) {
+            const yyyy = normYear(dmyNum[3]);
+            if (yyyy) {
+              ed = `${dmyNum[1].padStart(2, '0')}-${dmyNum[2].padStart(2, '0')}-${yyyy}`;
+              work = work.replace(dmyNum[0], ' ');
+            }
+          }
+        }
+
+        // 4. MM/YYYY atau MM-YY
+        if (!ed) {
+          const mySlash = work.match(/\b(?:ed\s*)?(0?[1-9]|1[0-2])\s*[/-]\s*(\d{2}|\d{4})\b/i);
+          if (mySlash) {
+            const yyyy = normYear(mySlash[2]);
+            if (yyyy) {
+              ed = `${mySlash[1].padStart(2, '0')}/${yyyy}`;
+              work = work.replace(mySlash[0], ' ');
+            }
+          }
+        }
+
+        // 5. Spasi "10 2028" atau "08 28" di akhir kalimat
+        if (!ed) {
+          const mySp = work.match(/(?:^|[\s,])(?:ed\s*)?(0?[1-9]|1[0-2])\s+(2[4-9]|3[0-9]|20[2-3][0-9])\s*$/i);
+          if (mySp) {
+            const yyyy = normYear(mySp[2]);
+            if (yyyy) {
+              ed = `${mySp[1].padStart(2, '0')}/${yyyy}`;
+              work = work.slice(0, mySp.index);
+            }
+          }
+        }
+
+        // 6. 4 digit MMYY di akhir (mis. "0828")
+        if (!ed) {
+          const mmyy = work.match(/(?:^|[\s,])(?:ed\s*)?(0[1-9]|1[0-2])(2[4-9]|3[0-9])\s*$/i);
+          if (mmyy) {
+            ed = `${mmyy[1]}/20${mmyy[2]}`;
+            work = work.slice(0, mmyy.index);
+          }
+        }
+
+        work = work.replace(/\b(ed|expired|kadaluarsa|kedaluwarsa)\b/gi, ' ').trim();
+
+        // Ekstrak Jumlah Real dengan proteksi angka kekuatan obat
+        let real = '';
+        const strengthUnit = /^(mg|mcg|gr|gram|g|ml|cc|iu|%|persen)\b/i;
+
+        const commaParts = work.split(',').map((p) => p.trim()).filter(Boolean);
+        if (commaParts.length >= 2) {
+          for (let i = commaParts.length - 1; i >= 0; i--) {
+            const qm = commaParts[i].match(/^(?:jumlah\s+|stok\s+|real\s+)?(\d{1,6})(?:\s*(?:pcs|tab|tablet|kaps|kapsul|amp|ampul|vial|fls|botol|box|dus|pen|tube))?$/i);
+            if (qm && (i > 0 || commaParts.length === 1)) {
+              real = qm[1];
+              commaParts.splice(i, 1);
+              work = commaParts.join(' ');
+              break;
+            }
+          }
+        }
+
+        if (!real) {
+          // Kasus Mode Group: user hanya menyebut angka jumlah + ED (tanpa nama obat)
+          const pureNum = work.match(/^(?:jumlah\s+|stok\s+|real\s+)?(\d{1,6})$/i);
+          if (pureNum) {
+            real = pureNum[1];
+            work = '';
+          } else {
+            // Cek kata kunci eksplisit "jumlah 45" / "real 45"
+            const explicitQty = work.match(/\b(?:jumlah|stok|real|sebanyak)\s+(\d{1,6})\b/i);
+            if (explicitQty) {
+              real = explicitQty[1];
+              work = work.replace(explicitQty[0], ' ');
+            } else {
+              // Kumpulkan semua bilangan bulat yang bukan diikuti satuan kekuatan (mg, gr, ml, %)
+              const found = [];
+              const reg = /\b\d+(?:[.,]\d+)?\b/g;
+              let m;
+              while ((m = reg.exec(work)) !== null) {
+                const after = work.slice(m.index + m[0].length).trim();
+                const before = work.slice(0, m.index).trim();
+                const isNoAlkes = /\bno\.?$/i.test(before);
+                if (!/[.,]/.test(m[0]) && !strengthUnit.test(after) && !isNoAlkes) {
+                  found.push({ val: m[0], index: m.index, len: m[0].length });
+                }
+              }
+
+              if (found.length >= 2) {
+                // Jika ada >= 2 angka (mis. "Amlodipin 5 310"), angka terakhir = Real, angka awal = kekuatan
+                const picked = found[found.length - 1];
+                real = picked.val;
+                work = (work.slice(0, picked.index) + ' ' + work.slice(picked.index + picked.len)).trim();
+              } else if (found.length === 1) {
+                // Proteksi: jika hanya ada 1 angka dan termasuk kekuatan lazim (mis. "Amlodipin 5" / "Parasetamol 500")
+                // cek apakah obat di master memang mengandung angka kekuatan tsb
+                const candVal = found[0].val;
+                const fullCand = findTopCandidates(work, 1);
+                const matchesStrengthInMaster =
+                  COMMON_STRENGTHS.has(candVal) &&
+                  fullCand.length > 0 &&
+                  new RegExp(`\\b${candVal}\\b`).test(phoneticNormalize(fullCand[0].item.nama));
+
+                if (!matchesStrengthInMaster) {
+                  real = candVal;
+                  work = (work.slice(0, found[0].index) + ' ' + work.slice(found[0].index + found[0].len)).trim();
+                }
+              }
+            }
+          }
+        }
+
+        const drugQuery = work
+          .replace(/[,;]+/g, ' ')
+          .replace(/\b(jumlah|stok|real|sebanyak|buah|pcs)\b/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return { drugQuery, real, ed };
+      }
+
+      // =====================================================================
+      // 7. KONEKSI GOOGLE APPS SCRIPT (GET MASTER & POST SIMPAN)
+      // =====================================================================
+      async function gasGet(paramsObj) {
+        const base = (settings.apiUrl || '').trim();
+        if (!base) throw new Error('URL Web App Apps Script belum diisi.');
+        if (!settings.spreadsheetId) throw new Error('Link Google Spreadsheet bulan ini belum valid.');
+
+        const qs = new URLSearchParams({
+          ...paramsObj,
+          spreadsheetId: settings.spreadsheetId
+        });
+        const sep = base.includes('?') ? '&' : '?';
+        const res = await fetch(`${base}${sep}${qs.toString()}`, { method: 'GET' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch (e) { throw new Error('Respon bukan JSON valid. Pastikan Web App di-deploy dengan akses Anyone.'); }
+        if (!data.ok) throw new Error(data.error || 'Permintaan gagal.');
+        return data;
+      }
+
+      async function gasPost(payload) {
+        const base = (settings.apiUrl || '').trim();
+        if (!base) throw new Error('URL Web App Apps Script belum diisi.');
+        if (!settings.spreadsheetId) throw new Error('Link Google Spreadsheet bulan ini belum valid.');
+
+        const res = await fetch(base, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            ...payload,
+            spreadsheetId: settings.spreadsheetId,
+            sheetName: settings.wsName || 'worksheet'
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch (e) { throw new Error('Respon server bukan JSON valid.'); }
+        if (!data.ok) throw new Error(data.error || 'Gagal menyimpan ke Spreadsheet.');
+        return data;
+      }
+
+      async function pullMasterFromSheets(feedbackEl) {
+        if (feedbackEl) {
+          feedbackEl.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+          feedbackEl.textContent = 'Menarik master obat dari Google Spreadsheet...';
+          feedbackEl.classList.remove('hidden');
+        }
+
+        try {
+          const data = await gasGet({
+            action: 'getMaster',
+            sheetName: settings.wsName || 'worksheet',
+            soLaluName: settings.soLaluName || 'SO LALU',
+            includeSoLalu: settings.includeSoLalu ? 'true' : 'false'
+          });
+
+          const loaded = (data.items || []).map((it, idx) => ({
+            ...it,
+            uid: 'gs_' + idx + '_' + (it.rowIndex || 'sl')
+          }));
+
+          if (!loaded.length) {
+            throw new Error('Tidak ada baris barang ditemukan pada tab ' + (settings.wsName || 'worksheet'));
+          }
+
+          masterItems = loaded;
+          saveMaster();
+          refreshAllUI();
+
+          const msg = `Berhasil menarik ${masterItems.length} obat dari "${data.spreadsheetName}" (worksheet: ${data.worksheetCount}).`;
+          if (feedbackEl) {
+            feedbackEl.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200';
+            feedbackEl.textContent = msg;
+          }
+          showToast(msg);
+          return true;
+        } catch (err) {
+          const errMsg = 'Gagal menarik master: ' + (err.message || String(err));
+          if (feedbackEl) {
+            feedbackEl.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-red-50 text-red-800 border border-red-200';
+            feedbackEl.textContent = errMsg;
+          }
+          showToast(errMsg);
+          return false;
+        }
+      }
+
+      async function syncEntriesToSheets(targetEntries) {
+        if (!isConnected() || !targetEntries.length) return { ok: false };
+
+        try {
+          const res = await gasPost({
+            action: 'submit',
+            items: targetEntries.map((e) => ({
+              id: e.id,
+              rowIndex: e.rowIndex,
+              kode: e.kode,
+              nama: e.nama,
+              group: e.group,
+              satuan: e.satuan,
+              real: e.real,
+              edFisik: e.edFisik,
+              saveMode: e.saveMode,
+              source: e.source
+            }))
+          });
+
+          const mapRes = new Map((res.results || []).map((r) => [r.id, r]));
+          const ids = new Set(targetEntries.map((e) => e.id));
+
+          entries.forEach((e) => {
+            if (ids.has(e.id)) {
+              e.syncStatus = 'Terkirim';
+              e.syncError = '';
+              const rInfo = mapRes.get(e.id);
+              if (rInfo && rInfo.rowIndex) e.rowIndex = rInfo.rowIndex;
+            }
+          });
+          saveEntries();
+          refreshAllUI();
+          return { ok: true, count: targetEntries.length };
+        } catch (err) {
+          const ids = new Set(targetEntries.map((e) => e.id));
+          entries.forEach((e) => {
+            if (ids.has(e.id)) {
+              e.syncStatus = 'Pending';
+              e.syncError = err.message || 'Gagal terhubung';
+            }
+          });
+          saveEntries();
+          refreshAllUI();
+          return { ok: false, error: err.message };
+        }
+      }
+
+      // =====================================================================
+      // 8. RENDERING UI SEMUA TAB
+      // =====================================================================
+      function refreshAllUI() {
+        updateHeaderAndStats();
+        populateGroupDropdowns();
+        if (inputMode === 'group') rebuildGroupWalker();
+        renderMasterList();
+        renderHasilList();
+      }
+
+      function updateHeaderAndStats() {
+        const wsItems = masterItems.filter((m) => m.source === 'worksheet');
+        const slItems = masterItems.filter((m) => m.source !== 'worksheet');
+        const filledCount = wsItems.filter((m) => String(m.real ?? '').trim() !== '').length;
+
+        $('header-master-count').textContent = masterItems.length;
+        $('header-filled-count').textContent = filledCount;
+
+        $('stat-master-total').textContent = masterItems.length;
+        $('stat-master-ws').textContent = wsItems.length;
+        $('stat-master-solalu').textContent = slItems.length;
+        $('stat-master-filled').textContent = filledCount;
+
+        const totalEntries = entries.length;
+        const syncedCount = entries.filter((e) => e.syncStatus === 'Terkirim').length;
+        const pendingCount = entries.filter((e) => e.syncStatus === 'Pending' || e.syncStatus === 'Gagal').length;
+
+        $('stat-so-total').textContent = totalEntries;
+        $('stat-so-synced').textContent = syncedCount;
+        $('stat-so-pending').textContent = pendingCount;
+
+        const deskBadge = $('desktop-hasil-badge');
+        deskBadge.textContent = totalEntries;
+        deskBadge.classList.toggle('hidden', totalEntries === 0);
+
+        const mobBadge = $('mobile-hasil-badge');
+        mobBadge.textContent = pendingCount > 0 ? pendingCount : totalEntries;
+        mobBadge.classList.toggle('hidden', totalEntries === 0);
+        mobBadge.classList.toggle('bg-amber-500', pendingCount > 0);
+        mobBadge.classList.toggle('bg-med-700', pendingCount === 0);
+
+        // Status bar Tab Input
+        $('btn-quick-petugas').textContent = settings.petugas ? settings.petugas : 'Atur Nama';
+
+        const connBadge = $('status-conn-badge');
+        const connDot = $('status-conn-dot');
+        const connText = $('status-conn-text');
+        if (isConnected()) {
+          connBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-900 min-h-[32px]';
+          connDot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+          connText.textContent = 'Terhubung Sheets';
+          $('btn-submit-so').textContent = 'Simpan ke Spreadsheet';
+        } else {
+          connBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 min-h-[32px]';
+          connDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          connText.textContent = 'Mode Offline';
+          $('btn-submit-so').textContent = 'Simpan Lokal (Offline)';
+        }
+
+        const pendBadge = $('status-pending-badge');
+        $('status-pending-count').textContent = pendingCount;
+        pendBadge.classList.toggle('hidden', pendingCount === 0);
+      }
+
+      function populateGroupDropdowns() {
+        const dynamicGroups = Array.from(new Set(masterItems.map((m) => (m.group || '').trim()).filter(Boolean)));
+        const merged = Array.from(new Set([...STANDARD_GROUPS, ...dynamicGroups]));
+
+        const selInput = $('select-input-group');
+        const prevInput = selInput.value || activeGroup;
+        selInput.innerHTML = '<option value="ALL">Semua GROUP (worksheet)</option>';
+        merged.forEach((g) => {
+          const count = masterItems.filter((m) => m.source === 'worksheet' && (m.group || '').toLowerCase() === g.toLowerCase()).length;
+          const opt = document.createElement('option');
+          opt.value = g;
+          opt.textContent = count > 0 ? `${g} (${count})` : g;
+          selInput.appendChild(opt);
+        });
+        selInput.value = merged.includes(prevInput) ? prevInput : 'ALL';
+
+        const selMaster = $('select-master-group');
+        const prevMaster = selMaster.value || 'ALL';
+        selMaster.innerHTML = '<option value="ALL">Semua GROUP</option>';
+        merged.forEach((g) => {
+          const opt = document.createElement('option');
+          opt.value = g;
+          opt.textContent = g;
+          selMaster.appendChild(opt);
+        });
+        selMaster.value = merged.includes(prevMaster) ? prevMaster : 'ALL';
+      }
+
+      function rebuildGroupWalker() {
+        const wsAll = masterItems.filter((m) => {
+          if (m.source !== 'worksheet') return false;
+          if (activeGroup !== 'ALL' && (m.group || '').toLowerCase() !== activeGroup.toLowerCase()) return false;
+          return true;
+        });
+
+        const totalInGroup = wsAll.length;
+        const filledInGroup = wsAll.filter((m) => String(m.real ?? '').trim() !== '').length;
+        const pct = totalInGroup ? Math.round((filledInGroup / totalInGroup) * 100) : 0;
+
+        $('group-filled-percent').textContent = `${filledInGroup}/${totalInGroup} terisi (${pct}%)`;
+        $('group-progress-bar').style.width = `${pct}%`;
+
+        groupList = unfilledOnly ? wsAll.filter((m) => String(m.real ?? '').trim() === '') : wsAll;
+
+        if (!groupList.length) {
+          $('group-progress-label').textContent = '0 item tersisa';
+          $('group-active-card').classList.add('hidden');
+          $('group-empty-msg').classList.remove('hidden');
+          $('btn-group-prev').disabled = true;
+          $('btn-group-next').disabled = true;
+          return;
+        }
+
+        $('group-active-card').classList.remove('hidden');
+        $('group-empty-msg').classList.add('hidden');
+
+        if (groupIndex < 0) groupIndex = 0;
+        if (groupIndex >= groupList.length) groupIndex = groupList.length - 1;
+
+        const cur = groupList[groupIndex];
+        $('group-progress-label').textContent = `Item ${groupIndex + 1} dari ${groupList.length}`;
+        $('group-active-badge').textContent = cur.group || 'worksheet';
+        $('group-active-row').textContent = cur.rowIndex ? `Baris #${cur.rowIndex}` : '';
+        $('group-active-name').textContent = cur.nama;
+
+        const meta = [];
+        if (cur.satuan) meta.push(`Satuan: ${cur.satuan}`);
+        if (cur.stokAkhir !== '') meta.push(`Akhir: ${cur.stokAkhir}`);
+        if (cur.expSistem) meta.push(`EXP Sistem: ${cur.expSistem}`);
+        if (String(cur.real ?? '').trim() !== '') meta.push(`Real: ${cur.real}`);
+        $('group-active-meta').textContent = meta.join(' | ');
+
+        $('btn-group-prev').disabled = groupIndex === 0;
+        $('btn-group-next').disabled = groupIndex >= groupList.length - 1;
+        $('btn-group-prev').classList.toggle('opacity-50', groupIndex === 0);
+        $('btn-group-next').classList.toggle('opacity-50', groupIndex >= groupList.length - 1);
+
+        selectDrug(cur, false);
+      }
+
+      function selectDrug(item, rerenderCands = true) {
+        selectedDrug = item;
+        $('input-drug-search').value = item.nama;
+        $('manual-autocomplete').classList.add('hidden');
+
+        const meta = $('selected-drug-meta');
+        const srcBadge = item.source === 'worksheet'
+          ? '<span class="px-1.5 py-0.5 rounded bg-med-100 text-med-900 font-bold">worksheet</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-bold">SO Lalu</span>';
+
+        const parts = [srcBadge];
+        if (item.group) parts.push(`<span>Group: <strong>${escapeHtml(item.group)}</strong></span>`);
+        if (item.satuan) parts.push(`<span>Satuan: <strong>${escapeHtml(item.satuan)}</strong></span>`);
+        if (item.stokAkhir !== '') parts.push(`<span>Stok Akhir: <strong>${escapeHtml(item.stokAkhir)}</strong></span>`);
+        if (item.expSistem) parts.push(`<span>EXP Sistem: <strong>${escapeHtml(item.expSistem)}</strong></span>`);
+        if (item.rowIndex) parts.push(`<span>Baris: <strong>#${item.rowIndex}</strong></span>`);
+        if (String(item.real ?? '').trim() !== '') {
+          parts.push(`<span class="text-emerald-800">Real Saat Ini: <strong>${escapeHtml(item.real)}</strong></span>`);
+        }
+
+        meta.innerHTML = `<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">${parts.join('')}</div>`;
+        meta.classList.remove('hidden');
+
+        // Jika ada beberapa baris batch di worksheet untuk nama obat yang sama
+        const batches = getBatchesForDrug(item);
+        const batchBox = $('batch-selector-box');
+        const batchList = $('batch-selector-list');
+        if (batches.length > 1) {
+          batchList.innerHTML = '';
+          batches.forEach((b) => {
+            const active = b.uid === item.uid;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+              active
+                ? 'bg-med-700 text-white border-med-700'
+                : 'bg-white text-slate-800 border-slate-300 hover:border-med-600'
+            }`;
+            btn.textContent = `Baris #${b.rowIndex || '?'} | EXP: ${b.expSistem || '-'} | Akhir: ${b.stokAkhir || '-'}`;
+            btn.addEventListener('click', () => selectDrug(b, rerenderCands));
+            batchList.appendChild(btn);
+          });
+          batchBox.classList.remove('hidden');
+        } else {
+          batchBox.classList.add('hidden');
+        }
+
+        if (rerenderCands) renderCandidates();
+      }
+
+      function renderCandidates() {
+        const sec = $('candidates-section');
+        const list = $('candidates-list');
+        if (!currentCandidates.length) {
+          sec.classList.add('hidden');
+          list.innerHTML = '';
+          return;
+        }
+
+        sec.classList.remove('hidden');
+        list.innerHTML = '';
+
+        currentCandidates.forEach((cand) => {
+          const it = cand.item;
+          const isSel = selectedDrug && selectedDrug.uid === it.uid;
+          const batches = getBatchesForDrug(it);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+          btn.className = `w-full text-left p-3.5 rounded-xl border min-h-[60px] transition-colors flex items-start justify-between gap-2.5 ${
+            isSel ? 'border-med-700 bg-med-50' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+          }`;
+
+          const srcClass = it.source === 'worksheet'
+            ? 'bg-med-100 text-med-900'
+            : 'bg-slate-200 text-slate-700';
+
+          const metaBits = [];
+          if (it.group) metaBits.push(escapeHtml(it.group));
+          if (it.satuan) metaBits.push(escapeHtml(it.satuan));
+          if (it.expSistem) metaBits.push('EXP: ' + escapeHtml(it.expSistem));
+          if (it.stokAkhir !== '') metaBits.push('Akhir: ' + escapeHtml(it.stokAkhir));
+
+          btn.innerHTML = `
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${srcClass}">${escapeHtml(it.source)}</span>
+                ${batches.length > 1 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">${batches.length} Batch</span>` : ''}
+                <span class="text-sm font-bold text-slate-900 break-words">${escapeHtml(it.nama)}</span>
+              </div>
+              <div class="text-xs text-slate-600 break-words">${metaBits.join(' | ')}</div>
+            </div>
+            <span class="shrink-0 text-xs font-bold px-2 py-0.5 rounded-lg ${
+              cand.percent >= 70 ? 'bg-med-100 text-med-900' : 'bg-slate-200 text-slate-700'
+            }">${cand.percent}%</span>
+          `;
+
+          btn.addEventListener('click', () => selectDrug(it, true));
+          list.appendChild(btn);
+        });
+      }
+
+      function updateInlineEdWarning() {
+        const val = $('input-ed-fisik').value.trim();
+        $('ed-warning-inline').classList.toggle('hidden', !isEdNear(val));
+      }
+
+      function processVoiceText(text) {
+        const clean = String(text || '').trim();
+        if (!clean) return;
+
+        $('transcript-box').classList.remove('hidden');
+        $('transcript-text').textContent = clean;
+
+        const parsed = parseVoiceUtterance(clean);
+
+        if (parsed.real !== '') $('input-real').value = parsed.real;
+        if (parsed.ed) {
+          $('input-ed-fisik').value = parsed.ed;
+          updateInlineEdWarning();
+        }
+
+        // Pada Mode Urutan Group, jika petugas hanya mengucapkan jumlah & ED, pertahankan obat aktif
+        if (inputMode === 'group' && !parsed.drugQuery && selectedDrug) {
+          $('parsed-query-label').textContent = 'Mode Group (Real & ED)';
+          return;
+        }
+
+        $('parsed-query-label').textContent = parsed.drugQuery ? `"${parsed.drugQuery}"` : '';
+        currentCandidates = findTopCandidates(parsed.drugQuery, 3);
+        if (currentCandidates.length > 0) {
+          selectDrug(currentCandidates[0].item, true);
+        } else {
+          selectedDrug = null;
+          $('selected-drug-meta').classList.add('hidden');
+          $('batch-selector-box').classList.add('hidden');
+          if (parsed.drugQuery) $('input-drug-search').value = parsed.drugQuery;
+          renderCandidates();
+        }
+      }
+
+      function renderMasterList() {
+        const list = $('master-list');
+        const q = ($('input-search-master').value || '').trim().toLowerCase();
+        const grp = $('select-master-group').value || 'ALL';
+        const st = $('select-master-status').value || 'ALL';
+
+        const filtered = masterItems.filter((it) => {
+          if (grp !== 'ALL' && (it.group || '').toLowerCase() !== grp.toLowerCase()) return false;
+          const isFilled = String(it.real ?? '').trim() !== '';
+          if (st === 'FILLED' && !isFilled) return false;
+          if (st === 'UNFILLED' && isFilled) return false;
+          if (q) {
+            const hay = `${it.nama} ${it.kode} ${it.group} ${it.satuan}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          list.innerHTML = '<li class="py-6 text-center text-xs text-slate-500">Tidak ada barang yang sesuai filter.</li>';
+          return;
+        }
+
+        const slice = filtered.slice(0, 180);
+        list.innerHTML = slice.map((it) => {
+          const isFilled = String(it.real ?? '').trim() !== '';
+          const srcCls = it.source === 'worksheet' ? 'bg-med-100 text-med-900' : 'bg-slate-200 text-slate-700';
+          const statusBadge = isFilled
+            ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900">Real: ${escapeHtml(it.real)}</span>`
+            : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">Belum diisi</span>';
+
+          const meta = [];
+          if (it.kode) meta.push(escapeHtml(it.kode));
+          if (it.group) meta.push(escapeHtml(it.group));
+          if (it.satuan) meta.push(escapeHtml(it.satuan));
+          if (it.stokAkhir !== '') meta.push('Akhir: ' + escapeHtml(it.stokAkhir));
+          if (it.expSistem) meta.push('EXP: ' + escapeHtml(it.expSistem));
+
+          return `
+            <li class="py-2.5 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${srcCls}">${escapeHtml(it.source)}</span>
+                  <span class="text-xs sm:text-sm font-semibold text-slate-900 break-words">${escapeHtml(it.nama)}</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5 break-words">${meta.join(' | ')}</div>
+              </div>
+              <div class="shrink-0">${statusBadge}</div>
+            </li>
+          `;
+        }).join('');
+
+        if (filtered.length > 180) {
+          list.innerHTML += `<li class="py-2.5 text-center text-xs text-slate-500">Menampilkan 180 dari ${filtered.length} item. Gunakan kotak pencarian untuk menyaring.</li>`;
+        }
+      }
+
+      function renderHasilList() {
+        const list = $('hasil-list');
+        const empty = $('hasil-empty');
+
+        if (!entries.length) {
+          empty.classList.remove('hidden');
+          list.innerHTML = '';
+          return;
+        }
+
+        empty.classList.add('hidden');
+        list.innerHTML = '';
+
+        entries.forEach((entry) => {
+          const li = document.createElement('li');
+          li.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5';
+
+          let badgeCls = 'bg-slate-100 text-slate-700';
+          if (entry.syncStatus === 'Terkirim') badgeCls = 'bg-emerald-100 text-emerald-900';
+          else if (entry.syncStatus === 'Pending') badgeCls = 'bg-amber-100 text-amber-900';
+          else if (entry.syncStatus === 'Gagal') badgeCls = 'bg-red-100 text-red-800';
+
+          const nearEd = isEdNear(entry.edFisik);
+          const modeLabel = entry.saveMode === 'add' ? 'Tambah (+)' : 'Timpa';
+
+          li.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-slate-900 break-words">${escapeHtml(entry.nama)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  ${[entry.kode, entry.group, entry.satuan, entry.rowIndex ? 'Baris #' + entry.rowIndex : ''].filter(Boolean).map(escapeHtml).join(' | ')}
+                </div>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold ${badgeCls}">
+                ${escapeHtml(entry.syncStatus || 'Lokal')}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-med-50 text-med-900 font-bold">
+                Real: ${escapeHtml(entry.real)} (${modeLabel})
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-medium">
+                ED Fisik: ${escapeHtml(entry.edFisik || '-')}
+              </span>
+              ${nearEd ? '<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">ED Dekat (&lt; 6 bln)</span>' : ''}
+            </div>
+
+            ${entry.syncError ? `<div class="text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5">${escapeHtml(entry.syncError)}</div>` : ''}
+
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-500">
+                ${escapeHtml(entry.timestamp)}${entry.petugas ? ' | ' + escapeHtml(entry.petugas) : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="btn-edit-entry min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                  Edit
+                </button>
+                <button type="button" class="btn-delete-entry min-h-[40px] px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          `;
+
+          li.querySelector('.btn-edit-entry').addEventListener('click', () => openEditModal(entry));
+          li.querySelector('.btn-delete-entry').addEventListener('click', () => {
+            entries = entries.filter((e) => e.id !== entry.id);
+            saveEntries();
+            refreshAllUI();
+            showToast('Baris riwayat dihapus.');
+          });
+
+          list.appendChild(li);
+        });
+      }
+
+      // =====================================================================
+      // 9. MODAL EDIT ENTRI
+      // =====================================================================
+      function openEditModal(entry) {
+        $('edit-entry-id').value = entry.id;
+        $('edit-drug-title').textContent = entry.nama;
+        $('edit-real').value = entry.real;
+        $('edit-ed').value = entry.edFisik || '';
+        $('edit-error').classList.add('hidden');
+        const modal = $('modal-edit');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        $('edit-real').focus();
+      }
+
+      function closeEditModal() {
+        const modal = $('modal-edit');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =====================================================================
+      // 10. WEB SPEECH API (id-ID)
+      // =====================================================================
+      function setSpeechFeedback(type, msg) {
+        const box = $('speech-feedback');
+        const badge = $('mic-state-badge');
+        if (!msg) {
+          box.classList.add('hidden');
+          badge.textContent = 'Siap';
+          badge.className = 'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700';
+          return;
+        }
+        box.classList.remove('hidden');
+        box.textContent = msg;
+        if (type === 'recording') {
+          box.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-red-50 text-red-800 border border-red-200';
+          badge.textContent = 'Mendengarkan';
+          badge.className = 'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-100 text-red-800';
+        } else if (type === 'processing') {
+          box.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-med-50 text-med-900 border border-med-200';
+          badge.textContent = 'Memproses';
+          badge.className = 'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-med-100 text-med-900';
+        } else {
+          box.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200';
+          badge.textContent = 'Kendala';
+          badge.className = 'shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900';
+        }
+      }
+
+      function setMicButtonState(active) {
+        isRecording = active;
+        const btn = $('btn-mic');
+        const lbl = $('btn-mic-label');
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active) {
+          btn.classList.add('is-recording', 'bg-red-600', 'hover:bg-red-700');
+          btn.classList.remove('bg-med-700', 'hover:bg-med-800');
+          lbl.textContent = 'Mendengarkan... Ketuk untuk Berhenti';
+        } else {
+          btn.classList.remove('is-recording', 'bg-red-600', 'hover:bg-red-700');
+          btn.classList.add('bg-med-700', 'hover:bg-med-800');
+          lbl.textContent = 'Tekan untuk Bicara';
+        }
+      }
+
+      function initSpeech() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return null;
+
+        const rec = new SR();
+        rec.lang = 'id-ID';
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+
+        rec.onstart = () => {
+          setMicButtonState(true);
+          setSpeechFeedback('recording', 'Silakan bicara sekarang...');
+        };
+
+        rec.onresult = (ev) => {
+          let interim = '';
+          let finalTxt = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalTxt += t;
+            else interim += t;
+          }
+          const shown = (finalTxt || interim).trim();
+          if (shown) {
+            $('transcript-box').classList.remove('hidden');
+            $('transcript-text').textContent = shown;
+          }
+          if (finalTxt.trim()) {
+            setSpeechFeedback('processing', 'Mencocokkan dengan master obat...');
+            processVoiceText(finalTxt.trim());
+            setTimeout(() => setSpeechFeedback('', ''), 700);
+          }
+        };
+
+        rec.onerror = (ev) => {
+          setMicButtonState(false);
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            setSpeechFeedback('error', 'Izin mikrofon ditolak. Aktifkan izin mikrofon di Chrome atau gunakan kotak Simulasi Teks.');
+          } else if (ev.error === 'no-speech') {
+            setSpeechFeedback('error', 'Suara tidak terdeteksi. Tekan tombol mikrofon lagi dan bicara lebih dekat.');
+          } else {
+            setSpeechFeedback('error', 'Pengenalan suara terhenti (' + ev.error + ').');
+          }
+        };
+
+        rec.onend = () => {
+          setMicButtonState(false);
+          if ($('mic-state-badge').textContent === 'Mendengarkan') setSpeechFeedback('', '');
+        };
+
+        return rec;
+      }
+
+      // =====================================================================
+      // 11. UPLOAD CADANGAN OFFLINE (EXCEL/CSV)
+      // =====================================================================
+      function handleOfflineFile(file) {
+        if (!file) return;
+        $('offline-file-label').textContent = file.name;
+        if (typeof window.XLSX === 'undefined') {
+          showToast('Pustaka Excel belum termuat. Periksa koneksi atau gunakan tempel teks.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const wb = window.XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const targetSheet = wb.SheetNames.find((n) => n.toLowerCase() === 'worksheet') || wb.SheetNames[0];
+            const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[targetSheet], { header: 1, defval: '' });
+
+            let headerIdx = 0;
+            let cKode = -1, cNama = -1, cExp = -1, cGroup = -1, cSat = -1, cAkhir = -1, cReal = -1, cEd = -1;
+            for (let r = 0; r < Math.min(10, rows.length); r++) {
+              const up = rows[r].map((x) => String(x || '').trim().toUpperCase());
+              const iNama = up.findIndex((h) => h.includes('NAMA'));
+              if (iNama >= 0) {
+                headerIdx = r;
+                cNama = iNama;
+                cKode = up.findIndex((h) => h.includes('KODE'));
+                cExp = up.findIndex((h) => h === 'EXP DATE' || h === 'EXP');
+                cGroup = up.findIndex((h) => h === 'GROUP' || h === 'GRUP');
+                cSat = up.findIndex((h) => h.includes('SATUAN'));
+                cAkhir = up.findIndex((h) => h === 'AKHIR' || h.includes('STOK'));
+                cReal = up.findIndex((h) => h === 'REAL');
+                cEd = up.findIndex((h) => h === 'ED FISIK');
+                break;
+              }
+            }
+            if (cNama < 0) cNama = 0;
+
+            const loaded = [];
+            let curGrp = '';
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+              const row = rows[i];
+              const nama = String(row[cNama] || '').trim();
+              const kode = cKode >= 0 ? String(row[cKode] || '').trim() : '';
+              const grp = cGroup >= 0 ? String(row[cGroup] || '').trim() : '';
+              if (!nama) continue;
+              if (!kode && cKode >= 0 && nama.length < 25) { curGrp = nama; continue; }
+              if (grp) curGrp = grp;
+              loaded.push({
+                uid: 'off_' + i,
+                source: 'worksheet',
+                rowIndex: i + 1,
+                kode,
+                nama,
+                expSistem: cExp >= 0 ? String(row[cExp] || '').trim() : '',
+                group: grp || curGrp || 'LAINNYA',
+                satuan: cSat >= 0 ? String(row[cSat] || '').trim() : '',
+                stokAkhir: cAkhir >= 0 ? String(row[cAkhir] || '').trim() : '',
+                real: cReal >= 0 ? String(row[cReal] || '').trim() : '',
+                edFisik: cEd >= 0 ? String(row[cEd] || '').trim() : ''
+              });
+            }
+            if (!loaded.length) throw new Error('Tidak ada data obat valid ditemukan.');
+            masterItems = loaded;
+            saveMaster();
+            refreshAllUI();
+            showToast(`Berhasil memuat ${loaded.length} obat dari file lokal.`);
+          } catch (err) {
+            showToast('Gagal membaca file: ' + (err.message || 'format tidak dikenali.'));
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // =====================================================================
+      // 12. NAVIGASI TAB & EVENT LISTENERS
+      // =====================================================================
+      function switchTab(tabName) {
+        ['input', 'master', 'hasil', 'koneksi'].forEach((t) => {
+          $('panel-' + t).classList.toggle('hidden', t !== tabName);
+        });
+
+        document.querySelectorAll('.desktop-tab').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.classList.toggle('bg-med-50', active);
+          btn.classList.toggle('text-med-700', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('font-medium', !active);
+        });
+
+        document.querySelectorAll('.mobile-tab').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.classList.toggle('text-med-700', active);
+          btn.classList.toggle('border-med-700', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('font-medium', !active);
+        });
+
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+
+      function setInputMode(mode) {
+        inputMode = mode;
+        const isGrp = mode === 'group';
+
+        $('btn-mode-free').setAttribute('aria-pressed', !isGrp ? 'true' : 'false');
+        $('btn-mode-group').setAttribute('aria-pressed', isGrp ? 'true' : 'false');
+
+        $('btn-mode-free').className = !isGrp
+          ? 'min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-med-800 shadow-sm transition-colors'
+          : 'min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors';
+        $('btn-mode-group').className = isGrp
+          ? 'min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-med-800 shadow-sm transition-colors'
+          : 'min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors';
+
+        $('group-mode-panel').classList.toggle('hidden', !isGrp);
+        $('voice-hint-text').innerHTML = isGrp
+          ? 'Mode Urutan Group aktif: cukup ucapkan <strong>Jumlah Real dan ED</strong> (contoh: "45, Mei 2029").'
+          : 'Ucapkan: <strong>Nama Obat, Jumlah Real, ED</strong> (contoh: "Seftriakson 1 gram, 45, Mei 2029").';
+
+        if (isGrp) {
+          currentCandidates = [];
+          renderCandidates();
+          rebuildGroupWalker();
+        }
+      }
+
+      function updateSaveModeStyles() {
+        const mode = document.querySelector('input[name="saveMode"]:checked').value;
+        $('lbl-save-replace').className = mode === 'replace'
+          ? 'flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-med-700 bg-med-50 cursor-pointer'
+          : 'flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 cursor-pointer';
+        $('lbl-save-add').className = mode === 'add'
+          ? 'flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-med-700 bg-med-50 cursor-pointer'
+          : 'flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 cursor-pointer';
+      }
+
+      function bindEvents() {
+        // Navigasi Tab
+        document.querySelectorAll('.desktop-tab, .mobile-tab').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        $('btn-quick-petugas').addEventListener('click', () => {
+          switchTab('koneksi');
+          $('setting-petugas').focus();
+        });
+        $('status-conn-badge').addEventListener('click', () => switchTab('koneksi'));
+        $('status-pending-badge').addEventListener('click', () => switchTab('hasil'));
+
+        // Mode Bebas vs Mode Urutan Group
+        $('btn-mode-free').addEventListener('click', () => setInputMode('free'));
+        $('btn-mode-group').addEventListener('click', () => setInputMode('group'));
+
+        $('select-input-group').addEventListener('change', (e) => {
+          activeGroup = e.target.value;
+          groupIndex = 0;
+          rebuildGroupWalker();
+        });
+        $('toggle-unfilled-only').addEventListener('change', (e) => {
+          unfilledOnly = e.target.checked;
+          groupIndex = 0;
+          rebuildGroupWalker();
+        });
+        $('btn-group-prev').addEventListener('click', () => {
+          if (groupIndex > 0) {
+            groupIndex--;
+            $('input-real').value = '';
+            $('input-ed-fisik').value = '';
+            updateInlineEdWarning();
+            rebuildGroupWalker();
+          }
+        });
+        $('btn-group-next').addEventListener('click', () => {
+          if (groupIndex < groupList.length - 1) {
+            groupIndex++;
+            $('input-real').value = '';
+            $('input-ed-fisik').value = '';
+            updateInlineEdWarning();
+            rebuildGroupWalker();
+          }
+        });
+
+        // Mikrofon
+        $('btn-mic').addEventListener('click', () => {
+          if (!recognition) recognition = initSpeech();
+          if (!recognition) {
+            setSpeechFeedback('error', 'Browser belum mendukung Web Speech API. Gunakan Chrome Android atau kotak Simulasi Teks.');
+            return;
+          }
+          if (isRecording) {
+            try { recognition.stop(); } catch (e) { setMicButtonState(false); }
+          } else {
+            try { setSpeechFeedback('', ''); recognition.start(); }
+            catch (e) { setSpeechFeedback('error', 'Gagal memulai mikrofon. Coba tekan sekali lagi.'); }
+          }
+        });
+
+        $('btn-clear-transcript').addEventListener('click', () => {
+          $('transcript-box').classList.add('hidden');
+          $('transcript-text').textContent = '';
+          $('input-quick-text').value = '';
+          currentCandidates = [];
+          renderCandidates();
+        });
+
+        // Simulasi Teks & Contoh Cepat
+        $('btn-quick-parse').addEventListener('click', () => {
+          const val = $('input-quick-text').value.trim();
+          if (!val) { showToast('Ketik teks terlebih dahulu.'); return; }
+          processVoiceText(val);
+        });
+        $('input-quick-text').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); $('btn-quick-parse').click(); }
+        });
+        document.querySelectorAll('.quick-sample-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sample = btn.dataset.sample;
+            $('input-quick-text').value = sample;
+            if (inputMode === 'group') setInputMode('free');
+            processVoiceText(sample);
+          });
+        });
+
+        // Autocomplete Manual Obat
+        const drugInput = $('input-drug-search');
+        const autoList = $('manual-autocomplete');
+
+        drugInput.addEventListener('input', () => {
+          const q = drugInput.value.trim();
+          selectedDrug = null;
+          $('selected-drug-meta').classList.add('hidden');
+          $('batch-selector-box').classList.add('hidden');
+
+          if (q.length < 2) { autoList.classList.add('hidden'); return; }
+          const hits = findTopCandidates(q, 6);
+          if (!hits.length) { autoList.classList.add('hidden'); return; }
+
+          autoList.innerHTML = '';
+          hits.forEach((h) => {
+            const li = document.createElement('li');
+            li.setAttribute('role', 'option');
+            li.className = 'px-3.5 py-2.5 cursor-pointer hover:bg-slate-50';
+            li.innerHTML = `
+              <div class="text-sm font-semibold text-slate-900">${escapeHtml(h.item.nama)}</div>
+              <div class="text-[11px] text-slate-600">${[h.item.source, h.item.group, h.item.satuan, h.item.expSistem ? 'EXP ' + h.item.expSistem : ''].filter(Boolean).map(escapeHtml).join(' | ')}</div>
+            `;
+            li.addEventListener('click', () => selectDrug(h.item, true));
+            autoList.appendChild(li);
+          });
+          autoList.classList.remove('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!drugInput.contains(e.target) && !autoList.contains(e.target)) {
+            autoList.classList.add('hidden');
+          }
+        });
+
+        // Stepper - / + dan format ED
+        $('btn-qty-dec').addEventListener('click', () => {
+          const cur = parseInt($('input-real').value || '0', 10);
+          $('input-real').value = String(Math.max(0, isNaN(cur) ? 0 : cur - 1));
+        });
+        $('btn-qty-inc').addEventListener('click', () => {
+          const cur = parseInt($('input-real').value || '0', 10);
+          $('input-real').value = String(isNaN(cur) ? 1 : cur + 1);
+        });
+        $('input-ed-fisik').addEventListener('input', updateInlineEdWarning);
+
+        document.querySelectorAll('input[name="saveMode"]').forEach((r) => {
+          r.addEventListener('change', updateSaveModeStyles);
+        });
+
+        $('btn-reset-form').addEventListener('click', () => {
+          selectedDrug = null;
+          currentCandidates = [];
+          $('input-drug-search').value = '';
+          $('selected-drug-meta').classList.add('hidden');
+          $('batch-selector-box').classList.add('hidden');
+          $('input-real').value = '';
+          $('input-ed-fisik').value = '';
+          $('transcript-box').classList.add('hidden');
+          $('form-error').classList.add('hidden');
+          updateInlineEdWarning();
+          renderCandidates();
+        });
+
+        // Submit Form Simpan ke Spreadsheet (Non-blocking Queue)
+        $('so-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const errBox = $('form-error');
+          errBox.classList.add('hidden');
+
+          const nama = $('input-drug-search').value.trim();
+          const realRaw = $('input-real').value.trim();
+          const edRaw = $('input-ed-fisik').value.trim();
+          const saveMode = document.querySelector('input[name="saveMode"]:checked').value;
+
+          if (!nama) {
+            errBox.textContent = 'Nama obat wajib dipilih atau diisi.';
+            errBox.classList.remove('hidden');
+            $('input-drug-search').focus();
+            return;
+          }
+          if (realRaw === '' || isNaN(Number(realRaw)) || Number(realRaw) < 0) {
+            errBox.textContent = 'Jumlah fisik (Real) wajib berupa angka 0 atau lebih.';
+            errBox.classList.remove('hidden');
+            $('input-real').focus();
+            return;
+          }
+          if (edRaw && !parseEdDate(edRaw).valid) {
+            errBox.textContent = 'Format ED Fisik tidak valid. Gunakan MM/YYYY (mis. 05/2029) atau DD-MM-YYYY (mis. 15-05-2029).';
+            errBox.classList.remove('hidden');
+            $('input-ed-fisik').focus();
+            return;
+          }
+
+          const qtyNum = Number(realRaw);
+          const connected = isConnected();
+
+          const entry = {
+            id: 'SO-' + Date.now(),
+            timestamp: formatTimestamp(new Date()),
+            petugas: settings.petugas || '',
+            source: selectedDrug ? selectedDrug.source : 'Manual',
+            rowIndex: selectedDrug ? selectedDrug.rowIndex : null,
+            kode: selectedDrug ? (selectedDrug.kode || '') : '',
+            nama: nama,
+            group: selectedDrug ? (selectedDrug.group || '') : '',
+            satuan: selectedDrug ? (selectedDrug.satuan || '') : '',
+            real: qtyNum,
+            edFisik: edRaw,
+            saveMode: saveMode,
+            syncStatus: connected ? 'Pending' : 'Lokal',
+            syncError: ''
+          };
+
+          // Update status terisi pada master lokal secara langsung
+          if (selectedDrug) {
+            const prevNum = Number(selectedDrug.real);
+            selectedDrug.real = saveMode === 'add' ? String((isNaN(prevNum) ? 0 : prevNum) + qtyNum) : String(qtyNum);
+            if (edRaw) selectedDrug.edFisik = edRaw;
+            saveMaster();
+          }
+
+          entries.unshift(entry);
+          saveEntries();
+
+          // Reset input segera agar petugas bisa langsung lanjut tanpa menunggu jaringan
+          $('input-real').value = '';
+          $('input-ed-fisik').value = '';
+          $('transcript-box').classList.add('hidden');
+          $('input-quick-text').value = '';
+          updateInlineEdWarning();
+          currentCandidates = [];
+          renderCandidates();
+
+          if (inputMode === 'group') {
+            if (!unfilledOnly && groupIndex < groupList.length - 1) groupIndex++;
+            rebuildGroupWalker();
+          } else {
+            selectedDrug = null;
+            $('input-drug-search').value = '';
+            $('selected-drug-meta').classList.add('hidden');
+            $('batch-selector-box').classList.add('hidden');
+          }
+
+          refreshAllUI();
+
+          if (connected) {
+            showToast('Disimpan lokal, mengirim ke worksheet...');
+            const res = await syncEntriesToSheets([entry]);
+            showToast(res.ok ? 'Terkirim ke tab worksheet!' : 'Masuk antrean Pending (cek sinyal).');
+          } else {
+            showToast('Tersimpan lokal (Mode Offline).');
+          }
+        });
+
+        // TAB 2: Master
+        $('btn-pull-master').addEventListener('click', () => {
+          if (!isConnected()) {
+            showToast('Atur URL Apps Script dan Link Spreadsheet di tab Koneksi terlebih dahulu.');
+            switchTab('koneksi');
+            return;
+          }
+          pullMasterFromSheets($('master-pull-feedback'));
+        });
+
+        $('input-search-master').addEventListener('input', renderMasterList);
+        $('select-master-group').addEventListener('change', renderMasterList);
+        $('select-master-status').addEventListener('change', renderMasterList);
+
+        $('input-offline-file').addEventListener('change', (e) => handleOfflineFile(e.target.files[0]));
+
+        $('btn-save-manual-master').addEventListener('click', () => {
+          const lines = ($('textarea-manual-master').value || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const loaded = [];
+          lines.forEach((line, i) => {
+            const cols = (line.includes('\t') ? line.split('\t') : line.split('|')).map((c) => c.trim());
+            if (!cols[0]) return;
+            loaded.push({
+              uid: 'man_' + i,
+              source: 'worksheet',
+              rowIndex: i + 4,
+              nama: cols[0],
+              kode: cols[1] || '',
+              group: cols[2] || 'LAINNYA',
+              satuan: cols[3] || '',
+              stokAkhir: cols[4] || '',
+              expSistem: '',
+              real: '',
+              edFisik: ''
+            });
+          });
+          if (!loaded.length) { showToast('Masukkan minimal 1 baris obat.'); return; }
+          masterItems = loaded;
+          saveMaster();
+          refreshAllUI();
+          showToast(`Master teks dimuat (${loaded.length} item).`);
+        });
+
+        $('btn-reset-sample-master').addEventListener('click', () => {
+          masterItems = SAMPLE_MASTER.map((it, i) => ({ ...it, uid: 'm_' + i }));
+          saveMaster();
+          refreshAllUI();
+          showToast('35+ sampel Depo Rawat Inap dimuat ulang.');
+        });
+
+        // TAB 3: Hasil SO
+        $('btn-retry-pending').addEventListener('click', async () => {
+          if (!isConnected()) {
+            showToast('Atur koneksi Google Sheets di tab Koneksi terlebih dahulu.');
+            switchTab('koneksi');
+            return;
+          }
+          const pending = entries.filter((e) => e.syncStatus !== 'Terkirim');
+          if (!pending.length) { showToast('Semua data sudah terkirim.'); return; }
+          showToast(`Mengirim ${pending.length} baris pending...`);
+          const res = await syncEntriesToSheets(pending);
+          showToast(res.ok ? `Berhasil mengirim ${res.count} baris.` : 'Gagal: ' + (res.error || 'cek koneksi.'));
+        });
+
+        $('btn-copy-tsv').addEventListener('click', () => {
+          if (!entries.length) { showToast('Belum ada data.'); return; }
+          const clean = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
+          const header = ['Waktu', 'Petugas', 'Kode', 'Nama Obat', 'Group', 'Satuan', 'Real', 'ED Fisik', 'Mode', 'Status'].join('\t');
+          const rows = entries.map((e) =>
+            [e.timestamp, e.petugas, e.kode, e.nama, e.group, e.satuan, e.real, e.edFisik, e.saveMode, e.syncStatus].map(clean).join('\t')
+          );
+          const ok = copyToClipboard([header, ...rows].join('\n'));
+          showToast(ok ? 'TSV disalin — siap paste ke Google Sheets.' : 'Gagal menyalin.');
+        });
+
+        $('btn-export-csv').addEventListener('click', () => {
+          if (!entries.length) { showToast('Belum ada data.'); return; }
+          const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+          const header = ['Waktu', 'Petugas', 'Kode', 'Nama Obat', 'Group', 'Satuan', 'Real', 'ED Fisik', 'Mode', 'Status'].map(esc).join(',');
+          const rows = entries.map((e) =>
+            [e.timestamp, e.petugas, e.kode, e.nama, e.group, e.satuan, e.real, e.edFisik, e.saveMode, e.syncStatus].map(esc).join(',')
+          );
+          const blob = new Blob(['\uFEFF' + [header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `SO_DepoRI_${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('File CSV diunduh.');
+        });
+
+        $('btn-clear-all-so').addEventListener('click', () => {
+          if (!entries.length) { showToast('Riwayat sudah kosong.'); return; }
+          openConfirmModal(
+            'Hapus Riwayat Input Lokal?',
+            'Daftar riwayat di HP ini akan dihapus. Data yang sudah terkirim ke Google Spreadsheet tetap aman.',
+            'Ya, Hapus',
+            () => {
+              entries = [];
+              saveEntries();
+              refreshAllUI();
+              showToast('Riwayat lokal dihapus.');
+            }
+          );
+        });
+
+        // Modal Edit Submit
+        $('btn-edit-cancel').addEventListener('click', closeEditModal);
+        $('edit-entry-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = $('edit-entry-id').value;
+          const realRaw = $('edit-real').value.trim();
+          const edRaw = $('edit-ed').value.trim();
+          const errBox = $('edit-error');
+          errBox.classList.add('hidden');
+
+          if (realRaw === '' || isNaN(Number(realRaw)) || Number(realRaw) < 0) {
+            errBox.textContent = 'Jumlah Real harus angka 0 atau lebih.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          if (edRaw && !parseEdDate(edRaw).valid) {
+            errBox.textContent = 'Format ED tidak valid (MM/YYYY atau DD-MM-YYYY).';
+            errBox.classList.remove('hidden');
+            return;
+          }
+
+          const target = entries.find((x) => x.id === id);
+          if (!target) { closeEditModal(); return; }
+
+          target.real = Number(realRaw);
+          target.edFisik = edRaw;
+          target.saveMode = 'replace';
+          target.timestamp = formatTimestamp(new Date());
+          target.syncStatus = isConnected() ? 'Pending' : 'Lokal';
+          target.syncError = '';
+
+          saveEntries();
+          refreshAllUI();
+          closeEditModal();
+
+          if (isConnected()) {
+            showToast('Mengirim koreksi ke Spreadsheet...');
+            const res = await syncEntriesToSheets([target]);
+            showToast(res.ok ? 'Koreksi berhasil diperbarui di Sheets.' : 'Koreksi disimpan Pending.');
+          } else {
+            showToast('Koreksi disimpan lokal.');
+          }
+        });
+
+        // TAB 4: Koneksi
+        $('setting-sheet-url').addEventListener('input', (e) => {
+          const id = extractSpreadsheetId(e.target.value);
+          $('detected-sheet-id').textContent = id || '-';
+        });
+
+        function readSettingsFromForm() {
+          settings.petugas = $('setting-petugas').value.trim();
+          settings.apiUrl = $('setting-api-url').value.trim();
+          settings.sheetUrl = $('setting-sheet-url').value.trim();
+          settings.spreadsheetId = extractSpreadsheetId(settings.sheetUrl);
+          settings.wsName = $('setting-ws-name').value.trim() || 'worksheet';
+          settings.soLaluName = $('setting-solalu-name').value.trim() || 'SO LALU';
+          settings.includeSoLalu = $('setting-include-solalu').checked;
+          $('detected-sheet-id').textContent = settings.spreadsheetId || '-';
+          saveSettings();
+          updateHeaderAndStats();
+        }
+
+        $('settings-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          readSettingsFromForm();
+          const fb = $('conn-feedback');
+          if (!isConnected()) {
+            fb.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200';
+            fb.textContent = 'Pengaturan disimpan. Isi URL Web App Apps Script dan Link Spreadsheet yang valid untuk menarik master.';
+            fb.classList.remove('hidden');
+            return;
+          }
+          await pullMasterFromSheets(fb);
+        });
+
+        $('btn-test-conn').addEventListener('click', async () => {
+          readSettingsFromForm();
+          const fb = $('conn-feedback');
+          if (!isConnected()) {
+            fb.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200';
+            fb.textContent = 'Isi URL Web App Apps Script dan Link Google Spreadsheet terlebih dahulu.';
+            fb.classList.remove('hidden');
+            return;
+          }
+          fb.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+          fb.textContent = 'Menguji koneksi ke Google Spreadsheet...';
+          fb.classList.remove('hidden');
+
+          try {
+            const data = await gasGet({ action: 'ping' });
+            fb.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200';
+            fb.textContent = `${data.message} — Tab tersedia: ${(data.sheets || []).join(', ')}`;
+          } catch (err) {
+            fb.className = 'rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-red-50 text-red-800 border border-red-200';
+            fb.textContent = 'Gagal terhubung: ' + (err.message || String(err));
+          }
+        });
+
+        $('btn-copy-team-link').addEventListener('click', () => {
+          readSettingsFromForm();
+          if (!isConnected()) {
+            showToast('Isi URL Apps Script dan Link Spreadsheet bulan ini terlebih dahulu.');
+            return;
+          }
+          const base = window.location.origin + window.location.pathname;
+          const params = new URLSearchParams({
+            api: settings.apiUrl,
+            sheet: settings.spreadsheetId,
+            tab: settings.wsName,
+            solalu: settings.soLaluName,
+            inc: settings.includeSoLalu ? '1' : '0'
+          });
+          const ok = copyToClipboard(`${base}?${params.toString()}`);
+          showToast(ok ? 'Link pengaturan tim disalin! Kirim ke grup WhatsApp Depo RI.' : 'Gagal menyalin link.');
+        });
+
+        $('btn-copy-gas-code').addEventListener('click', () => {
+          const ok = copyToClipboard(GAS_CODE_TEMPLATE);
+          showToast(ok ? 'Kode Code.gs disalin.' : 'Gagal menyalin kode.');
+        });
+
+        // Modal Handlers
+        $('btn-modal-cancel').addEventListener('click', closeConfirmModal);
+        $('btn-modal-ok').addEventListener('click', () => {
+          const cb = confirmCallback;
+          closeConfirmModal();
+          if (typeof cb === 'function') cb();
+        });
+        $('modal-confirm').addEventListener('click', (e) => { if (e.target === $('modal-confirm')) closeConfirmModal(); });
+        $('modal-edit').addEventListener('click', (e) => { if (e.target === $('modal-edit')) closeEditModal(); });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { closeConfirmModal(); closeEditModal(); }
+        });
+      }
+
+      // =====================================================================
+      // 13. INISIALISASI
+      // =====================================================================
+      function init() {
+        loadAllState();
+
+        $('setting-petugas').value = settings.petugas || '';
+        $('setting-api-url').value = settings.apiUrl || '';
+        $('setting-sheet-url').value = settings.sheetUrl || '';
+        $('detected-sheet-id').textContent = settings.spreadsheetId || '-';
+        $('setting-ws-name').value = settings.wsName || 'worksheet';
+        $('setting-solalu-name').value = settings.soLaluName || 'SO LALU';
+        $('setting-include-solalu').checked = Boolean(settings.includeSoLalu);
+        $('gas-code-block').textContent = GAS_CODE_TEMPLATE;
+
+        updateSaveModeStyles();
+        refreshAllUI();
+        bindEvents();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
